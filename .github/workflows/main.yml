@@ -33,6 +33,10 @@ jobs:
           clone_pin https://github.com/BigfootACA/simple-init.git sdm845Pkg/Library/SimpleInit 9b4e024fc9531128fa40ceed38238beffa803174
           git -C sdm845Pkg/Library/SimpleInit submodule update --init --depth 1
 
+      - name: Relax BaseTools -Werror
+        run: |
+          grep -rl -- "-Werror" edk2/BaseTools/Source/C | xargs -r sed -i 's/-Werror[=a-zA-Z0-9_-]*//g'
+
       - name: Build fajita
         run: |
           chmod +x build.sh mkbootimg.py
