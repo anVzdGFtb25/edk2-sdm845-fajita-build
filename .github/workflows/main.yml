@@ -34,7 +34,9 @@ jobs:
           git -C sdm845Pkg/Library/SimpleInit submodule update --init --depth 1
 
       - name: Build fajita
-        run: ./build.sh --device fajita
+        run: |
+          chmod +x build.sh mkbootimg.py
+          ./build.sh --device fajita
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
