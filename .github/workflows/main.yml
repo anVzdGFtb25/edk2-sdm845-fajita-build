@@ -1,0 +1,43 @@
+name: msm-Build
+
+on:
+  push:
+    branches: [ master ]
+  workflow_dispatch:
+
+jobs:
+  fajita:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential uuid-dev iasl nasm \
+            gcc-aarch64-linux-gnu python3 python3-distutils python3-pil gettext
+
+      - name: Fetch pinned submodules
+        run: |
+          set -e
+          clone_pin() {
+            git init -q "$2"
+            git -C "$2" remote add origin "$1"
+            git -C "$2" fetch -q --depth 1 origin "$3"
+            git -C "$2" checkout -q FETCH_HEAD
+          }
+          clone_pin https://github.com/tianocore/edk2.git edk2 5801910013757bd626f67ed77eea6c16a176eebf
+          git -C edk2 submodule update --init --depth 1
+          clone_pin https://github.com/tianocore/edk2-platforms.git edk2-platforms d8232e8816fafb875a3656dda788b6681bc25149
+          clone_pin https://github.com/edk2-porting/edk2-sdm845-binary.git sdm845Pkg/Binary 05531aaf07bd68ea6cc3d0af9cb7fa982a2332e1
+          clone_pin https://github.com/BigfootACA/simple-init.git sdm845Pkg/Library/SimpleInit 9b4e024fc9531128fa40ceed38238beffa803174
+          git -C sdm845Pkg/Library/SimpleInit submodule update --init --depth 1
+
+      - name: Build fajita
+        run: ./build.sh --device fajita
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fajita
+          path: boot-fajita.img

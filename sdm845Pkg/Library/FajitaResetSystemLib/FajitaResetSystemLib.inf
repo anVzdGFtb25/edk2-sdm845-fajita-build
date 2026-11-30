@@ -1,0 +1,33 @@
+## @file
+#  Fajita (OnePlus 6T) ResetSystemLib.
+#
+#  Ports the Android kernel's do_msm_poweroff() sequence so that an ACPI S5
+#  shutdown really cuts PMIC power and clears the IMEM download cookie.
+#
+#  Copyright (c) 2026, OpenCode. All rights reserved.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010007
+  BASE_NAME                      = FajitaResetSystemLib
+  FILE_GUID                      = 9a1f2c34-5b6d-4e7f-8a90-b1c2d3e4f506
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = ResetSystemLib
+
+[Sources]
+  FajitaResetSystemLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  ArmPkg/ArmPkg.dec
+
+[LibraryClasses]
+  ArmSmcLib
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  IoLib
+  TimerLib
