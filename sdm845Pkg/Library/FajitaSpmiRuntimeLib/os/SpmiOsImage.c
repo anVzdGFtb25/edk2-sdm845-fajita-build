@@ -81,21 +81,22 @@ SpmiOs_HandleTransactionError (
 {
   boolean      Retry = FALSE;
 
+  //
+  // SDM845 (config/hoya/845/SpmiBlock.c) sets .dynamicChannelMode = FALSE and
+  // uses a fully static periph->channel map, so this retry path is never taken
+  // on this target; it is kept only for parity with Qualcomm's SpmiOsImage.c.
+  //
   if (pDev->dynamicChannelMode && (*Result == SPMI_FAILURE_CHANNEL_NOT_FOUND)) {
-    Spmi_Result                CfgResult;
-    SpmiBusCfg_InternalChnlCfg ChanCfg;
-    uint8                      Periph = (uint8)REG_ADDR_TO_PERIPH_ID (Address);
+    Spmi_Result            CfgResult;
+    SpmiBusCfg_ChannelCfg  ChanCfg;
+    uint8                  Periph = (uint8)REG_ADDR_TO_PERIPH_ID (Address);
 
-    ChanCfg.slaveId       = SlaveId;
-    ChanCfg.periphId      = Periph;
-    ChanCfg.periphOwner   = pSpmiBlockInfo->owner;
-    ChanCfg.irqOwnerFlag  = FALSE;
+    ChanCfg.slaveId        = SlaveId;
+    ChanCfg.periphId       = Periph;
+    ChanCfg.periphOwnerMask = (uint16)pSpmiBlockInfo->owner;
+    ChanCfg.irqOwnerMask   = 0;
 
-    if ((CfgResult = SpmiBusCfg_ConfigureChannel (pDev, &ChanCfg, TRUE)) != SPMI_SUCCESS) {
-      *Result = CfgResult;
-    } else if ((CfgResult = PmicArb_RemoveCacheEntry (pDev, ChanCfg.channel)) != SPMI_SUCCESS) {
-      *Result = CfgResult;
-    } else if ((CfgResult = PmicArb_AddCacheEntry (pDev, ChanCfg.channel, SlaveId, Periph)) != SPMI_SUCCESS) {
+    if ((CfgResult = SpmiBusCfg_ConfigureChannels ((uint8)pDev->uDevIdx, &ChanCfg, 1)) != SPMI_SUCCESS) {
       *Result = CfgResult;
     } else {
       Retry = TRUE;
