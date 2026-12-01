@@ -5,23 +5,18 @@
     drivers/power/reset/msm-poweroff.c :: do_msm_poweroff()
   from OnePlusOSS/android_kernel_oneplus_sdm845, branch oneplus/SDM845_R_11.0.
 
-  Findings so far:
+  Background:
 
   * The stock ArmSmcPsciResetSystemLib issues PSCI SYSTEM_OFF, which on this
     platform leaves the IMEM download cookie armed, so the boot ROM lands in
     EDL (9008) and the phone looks bricked.
-  * A first port that also deasserted PS_HOLD made it worse in a different way:
-    the PM8998 PON peripheral still has its default PS_HOLD reset type
-    (hard reset), because qpnp_pon_reset_config() -- which programs
-    PON_PS_HOLD_RST_CTL / PON_PS_HOLD_RST_CTL2 -- was not ported.  A PS_HOLD
-    deassert therefore resets the SoC instead of powering it down, and XBL
-    treats the abnormal reset as a crash and arms EDL for the next boot.
-
-  Until the PMIC PON power-off type can be programmed (needs SPMI access from
-  UEFI), EfiResetShutdown deliberately falls back to a *clean* PSCI reset that
-  mirrors the known-good "reboot" path, after clearing the download cookies.
-  The user-visible effect is that "shutdown" reboots the phone instead of
-  dropping it into EDL.
+  * A port that deasserted PS_HOLD without programming the PMIC PON block made
+    it worse: the PM8998 PON still had its default PS_HOLD reset type (hard
+    reset), so a PS_HOLD deassert reset the SoC, and XBL treated that abnormal
+    reset as a crash and armed EDL.
+  * qpnp_pon_reset_config() needs SPMI, which is a boot-services-only protocol,
+    so it is done by FajitaPonDxe in DXE.  This runtime library performs the
+    remaining, runtime-safe steps of do_msm_poweroff().
 
   Copyright (c) 2026, OpenCode. All rights reserved.
   SPDX-License-Identifier: BSD-2-Clause-Patent
@@ -48,6 +43,8 @@
 #define SCM_IO_WRITE                 0x2U
 #define SCM_DLOAD_CMD                0x10U
 #define SCM_WDOG_DEBUG_BOOT_PART     0x9U
+#define SCM_IO_DISABLE_PMIC_ARBITER  0x1U
+#define SCM_IO_DEASSERT_PS_HOLD      0x2U
 
 #define SCM_ARGS_1  0x1U
 #define SCM_ARGS_2  0x2U
@@ -57,35 +54,12 @@
 //
 #define IMEM_BASE        0x146BF000U
 #define TCSR_BOOT_MISC   0x01FD3000U
+#define PS_HOLD_BASE     0x0C264000U
 
 //
 // PSCI (ArmStdSmc)
 //
 #define PSCI_SYSTEM_RESET  0x84000009U
-
-//
-// Diagnostics: paint the display so the user can tell how far the shutdown
-// path got.  The frame buffer address is the fajita UEFI default
-// (gQcomTokenSpaceGuid.PcdMipiFrameBufferAddress).
-//
-#define FB_BASE    0x9D400000U
-#define FB_WIDTH   1080U
-#define FB_HEIGHT  2340U
-
-STATIC
-VOID
-FbFill (
-  IN UINT32  Color
-  )
-{
-  volatile UINT32  *Fb;
-  UINTN            I;
-
-  Fb = (volatile UINT32 *)(UINTN)FB_BASE;
-  for (I = 0; I < (UINTN)FB_WIDTH * FB_HEIGHT; I++) {
-    Fb[I] = Color;
-  }
-}
 
 STATIC
 UINT64
@@ -123,10 +97,19 @@ PsciCall (
 /**
   Shutdown the system.
 
-  Stage 1 (visible: magenta screen) confirms this code was reached.
-  Then the IMEM download cookies are cleared (TZ IO write + SCM BOOT/DLOAD).
-  Stage 2 (visible: yellow screen) then performs a clean PSCI SYSTEM_RESET,
-  the same path that the working "reboot" uses.
+  Faithful port of do_msm_poweroff() (msm-poweroff.c):
+
+    1. set_dload_mode(0)              - clear the IMEM download cookie
+    2. scm_disable_sdi()              - SCM BOOT / WDOG_DEBUG_BOOT_PART
+    3. qpnp_pon_system_pwr_off(SHUTDOWN)
+                                      - already programmed at DXE boot by
+                                        FajitaPonDxe (SPMI is boot-services
+                                        only), so nothing to do here
+    4. halt_spmi_pmic_arbiter()       - SCM PWR / IO_DISABLE_PMIC_ARBITER
+    5. deassert_ps_hold()             - SCM PWR / IO_DEASSERT_PS_HOLD and then
+                                        a direct write of 0 to PS_HOLD; the
+                                        PMIC now performs a real power-off
+    6. msleep(10000)
 **/
 VOID
 EFIAPI
@@ -136,16 +119,10 @@ ResetShutdown (
 {
   UINT64  Status;
 
-  DEBUG ((DEBUG_INFO, "FajitaReset: shutdown -> safe reboot\n"));
+  DEBUG ((DEBUG_INFO, "FajitaReset: do_msm_poweroff()\n"));
 
   //
-  // Stage marker 1: magenta.
-  //
-  FbFill (0x00FF00FF);
-  MicroSecondDelay (3000000);
-
-  //
-  // set_dload_mode(0): clear the IMEM download cookie so the boot ROM does
+  // 1. set_dload_mode(0): clear the IMEM download cookie so the boot ROM does
   // not choose EDL.  Use the TZ IO-write SCM call first (as the SDM845WP
   // ResetRuntimeDxe does) and fall back to a direct MMIO write.
   //
@@ -171,7 +148,7 @@ ResetShutdown (
   }
 
   //
-  // scm_disable_sdi()
+  // 2. scm_disable_sdi()
   //
   ScmSipCall (
     SCM_SIP_FNID (SCM_SVC_BOOT, SCM_WDOG_DEBUG_BOOT_PART),
@@ -181,17 +158,39 @@ ResetShutdown (
     );
 
   //
-  // Stage marker 2: yellow.
+  // 4. halt_spmi_pmic_arbiter(): no SPMI transaction may be in flight while
+  // PS_HOLD is dropped.
   //
-  FbFill (0x00FFFF00);
-  MicroSecondDelay (1000000);
+  ScmSipCall (
+    SCM_SIP_FNID (SCM_SVC_PWR, SCM_IO_DISABLE_PMIC_ARBITER),
+    0,
+    0,
+    SCM_ARGS_1
+    );
 
   //
-  // Clean reboot: identical to the "restart" path that is known to work.
+  // 5. deassert_ps_hold()
+  //
+  ScmSipCall (
+    SCM_SIP_FNID (SCM_SVC_PWR, SCM_IO_DEASSERT_PS_HOLD),
+    0,
+    0,
+    SCM_ARGS_1
+    );
+
+  MmioWrite32 (PS_HOLD_BASE, 0);
+
+  //
+  // 6. msleep(10000) before declaring failure.
+  //
+  MicroSecondDelay (10000000);
+
+  DEBUG ((DEBUG_ERROR, "FajitaReset: Powering off has failed\n"));
+
+  //
+  // Last resort: a clean PSCI reset, i.e. the known-good reboot path.
   //
   PsciCall (PSCI_SYSTEM_RESET);
-
-  DEBUG ((DEBUG_ERROR, "FajitaReset: PSCI SYSTEM_RESET returned\n"));
   CpuDeadLoop ();
 }
 

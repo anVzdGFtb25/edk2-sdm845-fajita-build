@@ -236,6 +236,7 @@
 
   sdm845Pkg/Drivers/sdm845Dxe/sdm845Dxe.inf
   sdm845Pkg/Drivers/SimpleFbDxe/SimpleFbDxe.inf
+  sdm845Pkg/Drivers/FajitaPonDxe/FajitaPonDxe.inf
 
   #
   # USB Host Support

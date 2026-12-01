@@ -1,0 +1,32 @@
+# FajitaPonDxe.inf: program PMIC PON power-off type for OnePlus 6T (fajita).
+#
+# Port of qpnp_pon_reset_config(PON_POWER_OFF_SHUTDOWN) from the Android
+# kernel (OnePlusOSS/android_kernel_oneplus_sdm845, oneplus/SDM845_R_11.0).
+# The SPMI protocol is boot-services only, so this must run in DXE; the
+# runtime ResetSystemLib only clears the download cookies and drops PS_HOLD.
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = FajitaPonDxe
+  FILE_GUID                      = 8f3c1a74-2b6d-4e58-9a10-3c7de5f1b204
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = FajitaPonDxeInitialize
+
+[Sources.common]
+  FajitaPonDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  sdm845Pkg/sdm845Pkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  UefiLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+
+[Depex]
+  TRUE
