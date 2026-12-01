@@ -29,7 +29,6 @@
 #include <Library/DebugLib.h>
 #include <Library/IoLib.h>
 #include <Library/ResetSystemLib.h>
-#include <Library/TimerLib.h>
 
 //
 // SCM
@@ -60,6 +59,32 @@
 // PSCI (ArmStdSmc)
 //
 #define PSCI_SYSTEM_RESET  0x84000009U
+
+//
+// Qualcomm's Win ResetSystemLib waits in a plain count loop at runtime instead
+// of calling a timer library ("Delay loop required for proper reset/shutdown"),
+// because no boot service or timer dependency may be used after
+// ExitBootServices.  ~1-2 s is enough to prove that the PMIC did not cut
+// power.
+//
+#define PSHOLD_WAIT_SPINS  0x20000000ULL
+
+/**
+  Runtime-safe busy wait (no Boot Services, no timer library).
+**/
+STATIC
+VOID
+FajitaBusyWait (
+  IN UINT64  Spins
+  )
+{
+  volatile UINT64  Count;
+
+  Count = 0;
+  while (Count < Spins) {
+    Count++;
+  }
+}
 
 STATIC
 UINT64
@@ -181,9 +206,10 @@ ResetShutdown (
   MmioWrite32 (PS_HOLD_BASE, 0);
 
   //
-  // 6. msleep(10000) before declaring failure.
+  // 6. Wait for the PMIC to cut power.  This must not use any timer library or
+  // boot service, because this code runs after ExitBootServices.
   //
-  MicroSecondDelay (10000000);
+  FajitaBusyWait (PSHOLD_WAIT_SPINS);
 
   DEBUG ((DEBUG_ERROR, "FajitaReset: Powering off has failed\n"));
 

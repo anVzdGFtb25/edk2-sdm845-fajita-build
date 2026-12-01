@@ -38,6 +38,7 @@
 #include <Library/BaseLib.h>
 #include <Library/BaseMemoryLib.h>
 #include <Library/DebugLib.h>
+#include <Library/DxeServicesTableLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
 
@@ -76,6 +77,11 @@ EFI_GUID  gQcomSpmiProtocolGuid = QCOM_SPMI_PROTOCOL_GUID;
 #define SPMI_SLAVE_PM8998   0x00U
 #define SPMI_SLAVE_PMI8998  0x02U
 
+//
+// PS_HOLD control register (sdm845.dtsi restart@10ac000 "pshold-base")
+//
+#define PS_HOLD_BASE  0x0C264000U
+
 STATIC EFI_EVENT  mSpmiNotifiedEvent = NULL;
 STATIC BOOLEAN    mPonConfigured    = FALSE;
 
@@ -107,29 +113,36 @@ SpmiWrite8 (
 }
 
 /**
-  regmap_update_bits() equivalent on a single SPMI register.
+  Mark the PS_HOLD register page as EFI_MEMORY_RUNTIME, as Qualcomm's
+  QcomPkg/ResetSystemLib/Win/ResetSystemLib.c does with
+  gDS->SetMemorySpaceAttributes (..., Attributes | EFI_MEMORY_RUNTIME),
+  so that the runtime ResetSystemLib may write it after ExitBootServices.
 **/
 STATIC
-EFI_STATUS
-PonMaskedWrite (
-  IN QCOM_SPMI_PROTOCOL  *Spmi,
-  IN UINT32              SlaveId,
-  IN UINT32              Offset,
-  IN UINT8               Mask,
-  IN UINT8               Value
-  )
+VOID
+MarkPSHoldRuntime (VOID)
 {
-  EFI_STATUS  Status;
-  UINT8       Current;
+  EFI_STATUS                       Status;
+  EFI_GCD_MEMORY_SPACE_DESCRIPTOR  Descriptor;
 
-  Current = 0;
-  Status  = SpmiRead8 (Spmi, SlaveId, Offset, &Current);
+  ZeroMem (&Descriptor, sizeof (Descriptor));
+
+  Status = gDS->GetMemorySpaceDescriptor (PS_HOLD_BASE, &Descriptor);
   if (EFI_ERROR (Status)) {
-    return Status;
+    DEBUG ((DEBUG_ERROR, "FajitaPon: PS_HOLD descriptor failed %r\n", Status));
+    return;
   }
 
-  Current = (UINT8)((Current & (UINT8)~Mask) | (Value & Mask));
-  return SpmiWrite8 (Spmi, SlaveId, Offset, Current);
+  Status = gDS->SetMemorySpaceAttributes (
+                 PS_HOLD_BASE,
+                 EFI_PAGE_SIZE,
+                 Descriptor.Attributes | EFI_MEMORY_RUNTIME
+                 );
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "FajitaPon: PS_HOLD runtime map failed %r\n", Status));
+  } else {
+    DEBUG ((DEBUG_ERROR, "FajitaPon: PS_HOLD 0x%08x marked EFI_MEMORY_RUNTIME\n", PS_HOLD_BASE));
+  }
 }
 
 /**
@@ -201,40 +214,43 @@ ConfigurePonShutdown (
   ResetEnReg = Gen1V1 ? QPNP_PON_PS_HOLD_RST_CTL : QPNP_PON_PS_HOLD_RST_CTL2;
 
   //
-  // 1. clear RESET_EN
+  // Qualcomm QcomPkg sequence (PmicLib/drivers/pon/src/pm_pon.c
+  // pm_pon_ps_hold_cfg()): plain byte writes, no read-modify-write:
   //
-  Status = PonMaskedWrite (Spmi, SlaveId, ResetEnReg, QPNP_PON_RESET_EN, 0);
+  //   i.   disable reset        (write 0x00 to the RESET_EN register)
+  //   ii.  wait 10 sleep clock cycles
+  //   iii. write the reset type (PS_HOLD_RST_CTL)
+  //   iv.  enable reset         (write RESET_EN mask)
+  //
+  // WAIT_FOR_SLEEP_CLK_CYCLE(n) in pm_pon.c is
+  //   pm_busy_wait((3052 * n) / 100) microseconds, i.e. 305 us for n = 10
+  // (sleep clock 32.7645 kHz).
+  //
+  // For a GEN1_V1 PON the reset type and the RESET_EN bit live in the same
+  // register (0x5A), so the type and the enable bit are written together.
+  //
+  Status = SpmiWrite8 (Spmi, SlaveId, ResetEnReg, 0x00);
   if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "FajitaPon: %a clear RESET_EN failed %r\n", Name, Status));
+    DEBUG ((DEBUG_ERROR, "FajitaPon: %a disable reset failed %r\n", Name, Status));
     return Status;
   }
 
-  //
-  // 2. 10 sleep clock cycles with 50% tolerance
-  //
-  gBS->Stall (500);
+  gBS->Stall (305);
 
-  //
-  // 3. PON_PS_HOLD_RST_CTL[3:0] = PON_POWER_OFF_SHUTDOWN
-  //
-  Status = PonMaskedWrite (
+  Status = SpmiWrite8 (
              Spmi,
              SlaveId,
              QPNP_PON_PS_HOLD_RST_CTL,
-             QPNP_PON_POWER_OFF_MASK,
-             PON_POWER_OFF_SHUTDOWN
+             (UINT8)(PON_POWER_OFF_SHUTDOWN | (Gen1V1 ? QPNP_PON_RESET_EN : 0))
              );
   if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "FajitaPon: %a set SHUTDOWN type failed %r\n", Name, Status));
     return Status;
   }
 
-  //
-  // 4. set RESET_EN
-  //
-  Status = PonMaskedWrite (Spmi, SlaveId, ResetEnReg, QPNP_PON_RESET_EN, QPNP_PON_RESET_EN);
+  Status = SpmiWrite8 (Spmi, SlaveId, ResetEnReg, QPNP_PON_RESET_EN);
   if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "FajitaPon: %a set RESET_EN failed %r\n", Name, Status));
+    DEBUG ((DEBUG_ERROR, "FajitaPon: %a enable reset failed %r\n", Name, Status));
     return Status;
   }
 
@@ -317,6 +333,13 @@ ConfigureAllPons (
   UINTN       Row;
 
   DEBUG ((DEBUG_ERROR, "FajitaPon: configuring PMIC PON for shutdown\n"));
+
+  //
+  // The runtime ResetSystemLib writes PS_HOLD directly, so that page must be
+  // runtime-visible (same thing Qualcomm's Win ResetSystemLib does for the
+  // "+PSHOLD" HWIO region).
+  //
+  MarkPSHoldRuntime ();
 
   //
   // Reference behaviour: the kernel only programs the PON of the single PMIC
