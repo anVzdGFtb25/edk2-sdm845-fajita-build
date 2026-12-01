@@ -34,5 +34,5 @@
   UefiDriverEntryPoint
 
 [Depex]
-  # Wait for the text console, otherwise AsciiPrint() output is dropped
-  gEfiSimpleTextOutProtocolGuid
+  # TRUE: PON has to be configured as early as possible; the banner is cosmetic
+  TRUE
