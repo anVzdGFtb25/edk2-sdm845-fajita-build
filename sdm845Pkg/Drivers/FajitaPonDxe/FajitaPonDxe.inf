@@ -27,6 +27,7 @@
   DebugLib
   DxeServicesTableLib
   FajitaSpmiLib
+  TimerLib
   UefiLib
   UefiBootServicesTableLib
   UefiDriverEntryPoint

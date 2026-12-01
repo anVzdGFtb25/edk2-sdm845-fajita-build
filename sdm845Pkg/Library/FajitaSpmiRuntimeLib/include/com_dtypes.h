@@ -35,7 +35,9 @@ when       who     what, where, why
 09/15/09   pc      Created file.
 ===========================================================================*/
 
-#include <bits/alltypes.h>
+/* EDK2 build: types come from Base.h (the original <bits/alltypes.h> is a
+   musl-only header that Qualcomm's build environment provided). */
+#include <Base.h>
 
 /*===========================================================================
 
