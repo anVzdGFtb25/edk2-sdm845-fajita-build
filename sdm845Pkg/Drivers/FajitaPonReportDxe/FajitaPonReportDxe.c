@@ -63,6 +63,46 @@ SpmiRead8 (
 
 STATIC
 EFI_STATUS
+SpmiWrite8 (
+  IN UINT8  SlaveId,
+  IN UINT32 Offset,
+  IN UINT8  Value
+  )
+{
+  Spmi_Result  Result;
+
+  Result = SpmiBus_WriteLong (
+             spmiEncodeVSid (0, SlaveId),
+             SPMI_ACCESS_PRIORITY_LOW,
+             Offset,
+             &Value,
+             1
+             );
+  if (Result != SPMI_SUCCESS) {
+    return EFI_DEVICE_ERROR;
+  }
+
+  return EFI_SUCCESS;
+}
+
+/**
+  Qualcomm pm_pon_ps_hold_cfg(): unconditional three-step write.
+  0x5B=0x00 -> wait 305 us (WAIT_FOR_SLEEP_CLK_CYCLE(10)) -> 0x5A=type -> 0x5B=0x80
+**/
+STATIC
+VOID
+ConfigurePonShutdown (
+  VOID
+  )
+{
+  SpmiWrite8 (SPMI_SLAVE_PM8998, QPNP_PON_PS_HOLD_RST_CTL2, 0x00);
+  gBS->Stall (305);
+  SpmiWrite8 (SPMI_SLAVE_PM8998, QPNP_PON_PS_HOLD_RST_CTL, 0x04);
+  SpmiWrite8 (SPMI_SLAVE_PM8998, QPNP_PON_PS_HOLD_RST_CTL2, 0x80);
+}
+
+STATIC
+EFI_STATUS
 FindEspRoot (
   OUT EFI_FILE_PROTOCOL  **Root
   )
@@ -179,6 +219,23 @@ FajitaPonReportDxeInitialize (
   SpmiRead8 (SPMI_SLAVE_PM8998, QPNP_PON_PS_HOLD_RST_CTL, &Ctl);
   SpmiRead8 (SPMI_SLAVE_PM8998, QPNP_PON_PS_HOLD_RST_CTL2, &Ctl2);
 
+  AsciiPrint ("FajitaPonReport: before: subtype=0x%02x rev2=0x%02x 0x85A=0x%02x 0x85B=0x%02x\n",
+              Subtype, Revision2, Ctl, Ctl2);
+
+  /*
+    FajitaPonDxe runs so early that the PMIC arbiter may not be clocked yet and
+    its writes can be dropped (observed: 0x85A=0x01, 0x85B=0x00 at BDS).  Here
+    at BDS the bus is proven working (the reads above succeeded), so re-apply
+    Qualcomm's unconditional sequence if the registers do not read back right.
+  */
+  if (((Ctl & 0x0F) != 0x04) || ((Ctl2 & 0x80) != 0x80)) {
+    AsciiPrint ("FajitaPonReport: PON not configured (0x85A=0x%02x 0x85B=0x%02x), writing Qualcomm sequence\n", Ctl, Ctl2);
+    ConfigurePonShutdown ();
+    SpmiRead8 (SPMI_SLAVE_PM8998, QPNP_PON_PS_HOLD_RST_CTL, &Ctl);
+    SpmiRead8 (SPMI_SLAVE_PM8998, QPNP_PON_PS_HOLD_RST_CTL2, &Ctl2);
+    AsciiPrint ("FajitaPonReport: after:  0x85A=0x%02x 0x85B=0x%02x\n", Ctl, Ctl2);
+  }
+
   Length = AsciiSPrint (
              Text,
              sizeof (Text),
@@ -196,10 +253,11 @@ FajitaPonReportDxeInitialize (
   AsciiPrint ("\n");
   AsciiPrint ("FajitaPonReport: PM8998 subtype=0x%02x rev2=0x%02x 0x85A=0x%02x 0x85B=0x%02x\n",
               Subtype, Revision2, Ctl, Ctl2);
-  if ((Ctl & 0x0F) == 0x04) {
-    AsciiPrint ("FajitaPonReport: PON shutdown type verified = NORMAL_SHUTDOWN (0x04)\n");
+  if (((Ctl & 0x0F) == 0x04) && ((Ctl2 & 0x80) == 0x80)) {
+    AsciiPrint ("FajitaPonReport: PON shutdown type verified = NORMAL_SHUTDOWN (0x04), RESET_EN=on\n");
   } else {
-    AsciiPrint ("FajitaPonReport: WARNING PON 0x85A low nibble = 0x%02x, expected 0x04\n", Ctl & 0x0F);
+    AsciiPrint ("FajitaPonReport: WARNING PON 0x85A=0x%02x 0x85B=0x%02x, expected low nibble 0x04 and bit7 set\n",
+                Ctl, Ctl2);
   }
 
   Status = FindEspRoot (&Root);
