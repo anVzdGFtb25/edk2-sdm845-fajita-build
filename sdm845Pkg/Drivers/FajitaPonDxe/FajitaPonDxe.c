@@ -266,7 +266,7 @@ FajitaPonDxeInitialize (
   Result = SpmiBus_Init ();
   if (Result != SPMI_SUCCESS) {
     DEBUG ((DEBUG_ERROR, "FajitaPon: SpmiBus_Init failed (%d)\n", Result));
-    gBS->Stall (3000000);
+    gBS->Stall (30000000);
     return EFI_DEVICE_ERROR;
   }
 
@@ -280,7 +280,7 @@ FajitaPonDxeInitialize (
   ProbePon (SPMI_SLAVE_PMI8998, "PMI8998");
 
   /* Keep the result on screen long enough to photograph. */
-  gBS->Stall (3000000);
+  gBS->Stall (30000000);
 
   return Status;
 }
