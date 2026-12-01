@@ -1,0 +1,215 @@
+/** @file
+  FajitaPonReportDxe - read the PM8998 PON reset registers back and publish
+  the result both on the console and as a text file on the ESP.
+
+  FajitaPonDxe programs PS_HOLD_RST_CTL with NORMAL_SHUTDOWN very early in DXE,
+  but it cannot print because the graphical console is not up yet.  This driver
+  only READS the registers and runs at BDS time (depex: SimpleTextOut + Simple
+  FileSystem), so the values are guaranteed to be visible on screen and to be
+  left behind in Z:\fajita-pon.txt as evidence.
+
+  Copyright (c) 2026, OpenCode. All rights reserved.
+  SPDX-License-Identifier: BSD-2-Clause-Patent
+**/
+
+#include <Uefi.h>
+#include <PiDxe.h>
+
+#include <Library/BaseLib.h>
+#include <Library/BaseMemoryLib.h>
+#include <Library/DebugLib.h>
+#include <Library/PrintLib.h>
+#include <Library/UefiBootServicesTableLib.h>
+#include <Library/UefiLib.h>
+
+#include <Protocol/SimpleFileSystem.h>
+
+#include "SpmiBus.h"
+#include "SpmiTypes.h"
+
+#define SPMI_SLAVE_PM8998           0x00
+
+#define QPNP_PON_PERIPH_BASE        0x800
+#define QPNP_PON_REVISION2          (QPNP_PON_PERIPH_BASE + 0x01)
+#define QPNP_PON_PERPH_SUBTYPE      (QPNP_PON_PERIPH_BASE + 0x05)
+#define QPNP_PON_PS_HOLD_RST_CTL    (QPNP_PON_PERIPH_BASE + 0x5A)
+#define QPNP_PON_PS_HOLD_RST_CTL2   (QPNP_PON_PERIPH_BASE + 0x5B)
+
+STATIC
+EFI_STATUS
+SpmiRead8 (
+  IN  UINT8  SlaveId,
+  IN  UINT32 Offset,
+  OUT UINT8  *Value
+  )
+{
+  Spmi_Result  Result;
+  UINT32       BytesRead = 0;
+
+  Result = SpmiBus_ReadLong (
+             spmiEncodeVSid (0, SlaveId),
+             SPMI_ACCESS_PRIORITY_LOW,
+             Offset,
+             Value,
+             1,
+             &BytesRead
+             );
+  if (Result != SPMI_SUCCESS) {
+    return EFI_DEVICE_ERROR;
+  }
+
+  return EFI_SUCCESS;
+}
+
+STATIC
+EFI_STATUS
+FindEspRoot (
+  OUT EFI_FILE_PROTOCOL  **Root
+  )
+{
+  EFI_STATUS                      Status;
+  EFI_HANDLE                      *Handles = NULL;
+  UINTN                           HandleCount = 0;
+  UINTN                           Index;
+  EFI_SIMPLE_FILE_SYSTEM_PROTOCOL *Fs;
+  EFI_FILE_PROTOCOL               *Dir;
+
+  Status = gBS->LocateHandleBuffer (
+                  ByProtocol,
+                  &gEfiSimpleFileSystemProtocolGuid,
+                  NULL,
+                  &HandleCount,
+                  &Handles
+                  );
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  for (Index = 0; Index < HandleCount; Index++) {
+    Status = gBS->HandleProtocol (Handles[Index], &gEfiSimpleFileSystemProtocolGuid, (VOID **)&Fs);
+    if (EFI_ERROR (Status)) {
+      continue;
+    }
+
+    Status = Fs->OpenVolume (Fs, Root);
+    if (EFI_ERROR (Status)) {
+      continue;
+    }
+
+    /* The ESP is the volume that carries \EFI */
+    Status = (*Root)->Open (*Root, &Dir, L"\\EFI", EFI_FILE_MODE_READ, 0);
+    if (!EFI_ERROR (Status)) {
+      Dir->Close (Dir);
+      gBS->FreePool (Handles);
+      return EFI_SUCCESS;
+    }
+
+    (*Root)->Close (*Root);
+    *Root = NULL;
+  }
+
+  gBS->FreePool (Handles);
+  return EFI_NOT_FOUND;
+}
+
+STATIC
+VOID
+WriteReportFile (
+  IN EFI_FILE_PROTOCOL  *Root,
+  IN CHAR8              *Text,
+  IN UINTN               Length
+  )
+{
+  EFI_STATUS         Status;
+  EFI_FILE_PROTOCOL  *File;
+
+  Status = Root->Open (
+                   Root,
+                   &File,
+                   L"\\fajita-pon.txt",
+                   EFI_FILE_MODE_CREATE | EFI_FILE_MODE_WRITE | EFI_FILE_MODE_READ,
+                   0
+                   );
+  if (EFI_ERROR (Status)) {
+    AsciiPrint ("FajitaPonReport: cannot create \\fajita-pon.txt (%r)\n", Status);
+    return;
+  }
+
+  Status = File->SetPosition (File, 0);
+  if (!EFI_ERROR (Status)) {
+    Status = File->Write (File, &Length, Text);
+  }
+
+  File->Flush (File);
+  File->Close (File);
+
+  if (EFI_ERROR (Status)) {
+    AsciiPrint ("FajitaPonReport: write failed (%r)\n", Status);
+  } else {
+    AsciiPrint ("FajitaPonReport: wrote \\fajita-pon.txt\n");
+  }
+}
+
+EFI_STATUS
+EFIAPI
+FajitaPonReportDxeInitialize (
+  IN EFI_HANDLE        ImageHandle,
+  IN EFI_SYSTEM_TABLE  *SystemTable
+  )
+{
+  EFI_STATUS          Status;
+  EFI_FILE_PROTOCOL   *Root = NULL;
+  UINT8               Subtype = 0;
+  UINT8               Revision2 = 0;
+  UINT8               Ctl = 0;
+  UINT8               Ctl2 = 0;
+  Spmi_Result         Result;
+  CHAR8               Text[512];
+  UINTN               Length;
+
+  Result = SpmiBus_Init ();
+  if (Result != SPMI_SUCCESS) {
+    /* FajitaPonDxe already initialised the bus; the library returns an error
+       for a second Init but the reads below still work. */
+    AsciiPrint ("FajitaPonReport: SpmiBus_Init returned %d (bus already up, continuing)\n", Result);
+  }
+
+  SpmiRead8 (SPMI_SLAVE_PM8998, QPNP_PON_PERPH_SUBTYPE, &Subtype);
+  SpmiRead8 (SPMI_SLAVE_PM8998, QPNP_PON_REVISION2, &Revision2);
+  SpmiRead8 (SPMI_SLAVE_PM8998, QPNP_PON_PS_HOLD_RST_CTL, &Ctl);
+  SpmiRead8 (SPMI_SLAVE_PM8998, QPNP_PON_PS_HOLD_RST_CTL2, &Ctl2);
+
+  Length = AsciiSPrint (
+             Text,
+             sizeof (Text),
+             "fajita PON report (PM8998, SPMI slave 0)\r\n"
+             "  PERPH_SUBTYPE      (0x805) = 0x%02x\r\n"
+             "  REVISION2          (0x801) = 0x%02x\r\n"
+             "  PS_HOLD_RST_CTL    (0x85A) = 0x%02x   (low nibble 0x04 = NORMAL_SHUTDOWN)\r\n"
+             "  PS_HOLD_RST_CTL2   (0x85B) = 0x%02x   (bit7 = RESET_EN)\r\n",
+             Subtype,
+             Revision2,
+             Ctl,
+             Ctl2
+             );
+
+  AsciiPrint ("\n");
+  AsciiPrint ("FajitaPonReport: PM8998 subtype=0x%02x rev2=0x%02x 0x85A=0x%02x 0x85B=0x%02x\n",
+              Subtype, Revision2, Ctl, Ctl2);
+  if ((Ctl & 0x0F) == 0x04) {
+    AsciiPrint ("FajitaPonReport: PON shutdown type verified = NORMAL_SHUTDOWN (0x04)\n");
+  } else {
+    AsciiPrint ("FajitaPonReport: WARNING PON 0x85A low nibble = 0x%02x, expected 0x04\n", Ctl & 0x0F);
+  }
+
+  Status = FindEspRoot (&Root);
+  if (!EFI_ERROR (Status) && (Root != NULL)) {
+    WriteReportFile (Root, Text, Length);
+    Root->Close (Root);
+  } else {
+    AsciiPrint ("FajitaPonReport: no ESP found, report is screen-only\n");
+  }
+
+  gBS->Stall (20000000);
+  return EFI_SUCCESS;
+}

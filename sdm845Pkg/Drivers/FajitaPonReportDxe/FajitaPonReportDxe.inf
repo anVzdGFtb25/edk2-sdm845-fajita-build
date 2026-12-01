@@ -1,0 +1,40 @@
+## @file
+#  FajitaPonReportDxe - read back the PM8998 PON reset registers and publish
+#  them on the console and in Z:\fajita-pon.txt.
+#
+#  Copyright (c) 2026, OpenCode. All rights reserved.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010007
+  BASE_NAME                      = FajitaPonReportDxe
+  FILE_GUID                      = 4b8e2d61-9c07-4a3f-b152-6f0d8e7a2c55
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = FajitaPonReportDxeInitialize
+
+[Sources]
+  FajitaPonReportDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  sdm845Pkg/sdm845Pkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  FajitaSpmiLib
+  PrintLib
+  TimerLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+  UefiLib
+
+[Protocols]
+  gEfiSimpleFileSystemProtocolGuid
+
+[Depex]
+  gEfiSimpleTextOutProtocolGuid AND gEfiSimpleFileSystemProtocolGuid
