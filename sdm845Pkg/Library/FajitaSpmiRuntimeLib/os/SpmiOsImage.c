@@ -29,7 +29,14 @@
 /*                       chnls  0xc600000 size 0x2000000 */
 /*                       cnfg   0xc40a000 size 0x26000   */
 #define QCOM_SPMI_ARB_BASE_PHYSICAL   0x0C400000U
-#define QCOM_SPMI_ARB_MAP_SIZE        0x02200000U
+//
+// SPMIMemoryMapSize in Qualcomm's SDM845 tree is 0x2800 **pages**
+// (QcomPkg/SDM845Pkg/Common/Common.dsc.inc:170).  SPMIRuntime.c does
+// SetMemorySpaceAttributes(..., EFI_PAGE_SIZE * mapSize, ...), so this value
+// must stay in pages: 0x2800 * 4 KB = 0x02800000 (40 MB), which covers the
+// channel block at +0x200000 and the observer block at +0x02200000.
+//
+#define QCOM_SPMI_ARB_MAP_SIZE        0x2800U
 
 extern SpmiInfo *pSpmiBlockInfo;
 
