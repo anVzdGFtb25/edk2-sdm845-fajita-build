@@ -109,7 +109,7 @@ MarkPSHoldRuntime (
 
   Status = gDS->GetMemorySpaceDescriptor (PS_HOLD_BASE, &Descriptor);
   if (EFI_ERROR (Status)) {
-    AsciiPrint (("FajitaPon: GetMemorySpaceDescriptor(0x%08x) = %r\n", PS_HOLD_BASE, Status));
+    AsciiPrint ("FajitaPon: GetMemorySpaceDescriptor(0x%08x) = %r\n", PS_HOLD_BASE, Status);
     return;
   }
 
@@ -119,11 +119,11 @@ MarkPSHoldRuntime (
                  Descriptor.Attributes | EFI_MEMORY_RUNTIME
                  );
   if (EFI_ERROR (Status)) {
-    AsciiPrint (("FajitaPon: SetMemorySpaceAttributes(0x%08x) = %r\n", PS_HOLD_BASE, Status));
+    AsciiPrint ("FajitaPon: SetMemorySpaceAttributes(0x%08x) = %r\n", PS_HOLD_BASE, Status);
     return;
   }
 
-  AsciiPrint (("FajitaPon: PS_HOLD 0x%08x marked EFI_MEMORY_RUNTIME\n", PS_HOLD_BASE));
+  AsciiPrint ("FajitaPon: PS_HOLD 0x%08x marked EFI_MEMORY_RUNTIME\n", PS_HOLD_BASE);
 }
 
 /**
@@ -146,13 +146,13 @@ ConfigurePonShutdown (
 
   Result = SpmiRead8 (SlaveId, QPNP_PON_PERPH_SUBTYPE, &Subtype);
   if (Result != SPMI_SUCCESS) {
-    AsciiPrint (("FajitaPon: %a PON subtype read failed (%d)\n", Name, Result));
+    AsciiPrint ("FajitaPon: %a PON subtype read failed (%d)\n", Name, Result);
     return EFI_DEVICE_ERROR;
   }
 
   Result = SpmiRead8 (SlaveId, QPNP_PON_REVISION2, &Revision2);
   if (Result != SPMI_SUCCESS) {
-    AsciiPrint (("FajitaPon: %a PON revision read failed (%d)\n", Name, Result));
+    AsciiPrint ("FajitaPon: %a PON revision read failed (%d)\n", Name, Result);
     return EFI_DEVICE_ERROR;
   }
 
@@ -163,18 +163,18 @@ ConfigurePonShutdown (
                  ? QPNP_PON_PS_HOLD_RST_CTL
                  : QPNP_PON_PS_HOLD_RST_CTL2;
 
-  AsciiPrint ((
+  AsciiPrint (
     "FajitaPon: %a subtype=0x%02x rev2=0x%02x reset_en_reg=0x%02x\n",
     Name,
     Subtype,
     Revision2,
     ResetEnReg
-    ));
+    );
 
   /* i) disable reset */
   Result = SpmiWrite8 (SlaveId, ResetEnReg, 0x00);
   if (Result != SPMI_SUCCESS) {
-    AsciiPrint (("FajitaPon: %a disable reset failed (%d)\n", Name, Result));
+    AsciiPrint ("FajitaPon: %a disable reset failed (%d)\n", Name, Result);
     return EFI_DEVICE_ERROR;
   }
 
@@ -189,7 +189,7 @@ ConfigurePonShutdown (
 
   Result = SpmiWrite8 (SlaveId, QPNP_PON_PS_HOLD_RST_CTL, Payload);
   if (Result != SPMI_SUCCESS) {
-    AsciiPrint (("FajitaPon: %a write reset type failed (%d)\n", Name, Result));
+    AsciiPrint ("FajitaPon: %a write reset type failed (%d)\n", Name, Result);
     return EFI_DEVICE_ERROR;
   }
 
@@ -197,23 +197,23 @@ ConfigurePonShutdown (
   if (ResetEnReg != QPNP_PON_PS_HOLD_RST_CTL) {
     Result = SpmiWrite8 (SlaveId, ResetEnReg, QPNP_PON_RESET_EN);
     if (Result != SPMI_SUCCESS) {
-      AsciiPrint (("FajitaPon: %a enable reset failed (%d)\n", Name, Result));
+      AsciiPrint ("FajitaPon: %a enable reset failed (%d)\n", Name, Result);
       return EFI_DEVICE_ERROR;
     }
   }
 
   Result = SpmiRead8 (SlaveId, QPNP_PON_PS_HOLD_RST_CTL, &Check);
   if (Result != SPMI_SUCCESS) {
-    AsciiPrint (("FajitaPon: %a verify read failed (%d)\n", Name, Result));
+    AsciiPrint ("FajitaPon: %a verify read failed (%d)\n", Name, Result);
     return EFI_DEVICE_ERROR;
   }
 
   if ((Check & QPNP_PON_POWER_OFF_MASK) != QPNP_PON_RESET_CFG_NORMAL_SHUTDOWN) {
-    AsciiPrint (("FajitaPon: %a verify mismatch (0x%02x)\n", Name, Check));
+    AsciiPrint ("FajitaPon: %a verify mismatch (0x%02x)\n", Name, Check);
     return EFI_DEVICE_ERROR;
   }
 
-  AsciiPrint (("FajitaPon: %a PON power-off type = normal shutdown (0x%02x)\n", Name, Check));
+  AsciiPrint ("FajitaPon: %a PON power-off type = normal shutdown (0x%02x)\n", Name, Check);
   return EFI_SUCCESS;
 }
 
@@ -236,12 +236,12 @@ ProbePon (
 
   Result = SpmiRead8 (SlaveId, QPNP_PON_PERPH_SUBTYPE, &Subtype);
   if (Result != SPMI_SUCCESS) {
-    AsciiPrint (("FajitaPon: %a not present (%d)\n", Name, Result));
+    AsciiPrint ("FajitaPon: %a not present (%d)\n", Name, Result);
     return;
   }
 
   SpmiRead8 (SlaveId, QPNP_PON_REVISION2, &Revision2);
-  AsciiPrint (("FajitaPon: %a subtype=0x%02x rev2=0x%02x (skipped)\n", Name, Subtype, Revision2));
+  AsciiPrint ("FajitaPon: %a subtype=0x%02x rev2=0x%02x (skipped)\n", Name, Subtype, Revision2);
 }
 
 EFI_STATUS
@@ -258,22 +258,22 @@ FajitaPonDxeInitialize (
   // Push the status text below the OnePlus 6T camera cutout: the UEFI console
   // starts at the top-left corner, which the notch covers.
   //
-  AsciiPrint (("\n\n\n\n\n\n\n\n\n\n"));
+  AsciiPrint ("\n\n\n\n\n\n\n\n\n\n");
 
   MarkPSHoldRuntime ();
 
   Result = SpmiBus_Init ();
   if (Result != SPMI_SUCCESS) {
-    AsciiPrint (("FajitaPon: SpmiBus_Init failed (%d)\n", Result));
+    AsciiPrint ("FajitaPon: SpmiBus_Init failed (%d)\n", Result);
     gBS->Stall (30000000);
     return EFI_DEVICE_ERROR;
   }
 
   Status = ConfigurePonShutdown (SPMI_SLAVE_PM8998, "PM8998");
   if (EFI_ERROR (Status)) {
-    AsciiPrint (("FajitaPon: FAILED (pm8998=%r)\n", Status));
+    AsciiPrint ("FajitaPon: FAILED (pm8998=%r)\n", Status);
   } else {
-    AsciiPrint (("FajitaPon: PON power-off configured (pm8998=%r)\n", Status));
+    AsciiPrint ("FajitaPon: PON power-off configured (pm8998=%r)\n", Status);
   }
 
   ProbePon (SPMI_SLAVE_PMI8998, "PMI8998");
