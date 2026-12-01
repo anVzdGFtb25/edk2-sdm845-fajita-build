@@ -34,4 +34,5 @@
   UefiDriverEntryPoint
 
 [Depex]
-  TRUE
+  # Wait for the text console, otherwise AsciiPrint() output is dropped
+  gEfiSimpleTextOutProtocolGuid
