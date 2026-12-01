@@ -255,6 +255,12 @@ FajitaPonDxeInitialize (
   Spmi_Result  Result;
   EFI_STATUS   Status;
 
+  //
+  // Push the status text below the OnePlus 6T camera cutout: the UEFI console
+  // starts at the top-left corner, which the notch covers.
+  //
+  DEBUG ((DEBUG_INFO, "\n\n\n\n\n\n\n\n\n\n"));
+
   MarkPSHoldRuntime ();
 
   Result = SpmiBus_Init ();

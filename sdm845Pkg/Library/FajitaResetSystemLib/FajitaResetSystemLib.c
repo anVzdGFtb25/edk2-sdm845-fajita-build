@@ -136,19 +136,27 @@ PsciCall (
                                         PMIC now performs a real power-off
     6. msleep(10000)
 **/
+
+/**
+  Clear the IMEM download cookie and disable SDI.
+
+  Every reset path must do this, not only the shutdown path: a stale download
+  cookie makes the boot ROM enter Sahara/EDL on the next boot, which is exactly
+  what happened when a warm reset (Windows "restart") was issued without it.
+
+  Mirrors set_dload_mode(0) and scm_disable_sdi() from msm-poweroff.c.
+**/
+STATIC
 VOID
-EFIAPI
-ResetShutdown (
+FajitaClearDloadModeAndSdi (
   VOID
   )
 {
   UINT64  Status;
 
-  DEBUG ((DEBUG_INFO, "FajitaReset: do_msm_poweroff()\n"));
-
   //
-  // 1. set_dload_mode(0): clear the IMEM download cookie so the boot ROM does
-  // not choose EDL.  Use the TZ IO-write SCM call first (as the SDM845WP
+  // set_dload_mode(0): clear the IMEM download cookie so the boot ROM does not
+  // choose EDL.  Use the TZ IO-write SCM call first (as the SDM845WP
   // ResetRuntimeDxe does) and fall back to a direct MMIO write.
   //
   Status = ScmSipCall (
@@ -173,7 +181,7 @@ ResetShutdown (
   }
 
   //
-  // 2. scm_disable_sdi()
+  // scm_disable_sdi()
   //
   ScmSipCall (
     SCM_SIP_FNID (SCM_SVC_BOOT, SCM_WDOG_DEBUG_BOOT_PART),
@@ -181,6 +189,20 @@ ResetShutdown (
     0,
     SCM_ARGS_2
     );
+}
+
+VOID
+EFIAPI
+ResetShutdown (
+  VOID
+  )
+{
+  DEBUG ((DEBUG_INFO, "FajitaReset: do_msm_poweroff()\n"));
+
+  //
+  // 1. set_dload_mode(0) + 2. scm_disable_sdi()
+  //
+  FajitaClearDloadModeAndSdi ();
 
   //
   // 4. halt_spmi_pmic_arbiter(): no SPMI transaction may be in flight while
@@ -226,6 +248,7 @@ ResetCold (
   VOID
   )
 {
+  FajitaClearDloadModeAndSdi ();
   PsciCall (PSCI_SYSTEM_RESET);
   CpuDeadLoop ();
 }
@@ -236,6 +259,7 @@ ResetWarm (
   VOID
   )
 {
+  FajitaClearDloadModeAndSdi ();
   PsciCall (PSCI_SYSTEM_RESET);
   CpuDeadLoop ();
 }
@@ -247,6 +271,7 @@ ResetPlatformSpecific (
   IN VOID   *ResetData OPTIONAL
   )
 {
+  FajitaClearDloadModeAndSdi ();
   PsciCall (PSCI_SYSTEM_RESET);
   CpuDeadLoop ();
 }
