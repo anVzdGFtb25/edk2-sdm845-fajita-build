@@ -1,0 +1,40 @@
+## @file
+#  Qualcomm SPMI (PMIC arbiter) library for fajita, ported verbatim from
+#  boot_images/QcomPkg/Library/SPMILib with a UEFI OS glue layer.
+#
+#  Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+[Defines]
+  INF_VERSION                    = 0x00010007
+  BASE_NAME                      = FajitaSpmiLib
+  FILE_GUID                      = 7c1f9a2e-4b63-4d1f-8a55-9d2f0c6b3e11
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = FajitaSpmiLib
+
+[Sources]
+  core/SpmiBus.c
+  core/hal/SpmiHal.c
+  core/hal/hoya/PmicArb.c
+  core/hal/hoya/SpmiBusCfg.c
+  core/hal/hoya/SpmiMaster.c
+  core/hal/hoya/hw/v5/GeniImage.c
+  config/hoya/845/SpmiBlock.c
+  os/SpmiOsImage.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  sdm845Pkg/sdm845Pkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  IoLib
+  TimerLib
+  UefiBootServicesTableLib
+
+[BuildOptions]
+  GCC:*_*_AARCH64_CC_FLAGS = -Wno-unused-but-set-variable -Wno-unused-function -Wno-missing-braces -Wno-pointer-sign

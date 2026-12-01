@@ -19,6 +19,7 @@
 !include sdm845Pkg/CommonDsc.dsc.inc
 
 [LibraryClasses.common]
+  FajitaSpmiLib|sdm845Pkg/Library/FajitaSpmiRuntimeLib/FajitaSpmiLib.inf
   ArmLib|ArmPkg/Library/ArmLib/ArmBaseLib.inf
   ArmPlatformLib|sdm845Pkg/Library/sdm845Lib/sdm845Lib.inf
   CompilerIntrinsicsLib|ArmPkg/Library/CompilerIntrinsicsLib/CompilerIntrinsicsLib.inf

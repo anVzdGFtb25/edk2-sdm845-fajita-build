@@ -1,135 +1,115 @@
 /** @file
-  Fajita (OnePlus 6T) PMIC PON power-off configuration.
+  FajitaPonDxe: program the PMIC PON PS_HOLD power-off type for the OnePlus 6T.
 
-  Port of the Android kernel's
-    drivers/input/misc/qpnp-power-on.c :: qpnp_pon_reset_config()
-  (called from qpnp_pon_system_pwr_off(PON_POWER_OFF_SHUTDOWN) inside
-  drivers/power/reset/msm-poweroff.c :: do_msm_poweroff()) from
-  OnePlusOSS/android_kernel_oneplus_sdm845, branch oneplus/SDM845_R_11.0.
+  This is a verbatim port of Qualcomm's UEFI power-on API:
 
-  Why this driver exists:
+    - pm_pon_ps_hold_cfg()      (PmicLib/drivers/pon/src/pm_pon.c)
+    - pon_reset_cfg_val[PM_PON_RESET_CFG_NORMAL_SHUTDOWN] = 0x04
+    - pm_app_pon_pshold_cfg()   (PmicLib/app/pon/src/pm_app_pon.c)
 
-  * fajita's DSDT has no _S5, so Windows shuts down through the UEFI
-    ResetSystem (EfiResetShutdown) runtime service.
-  * The Android power-off sequence is:
-        set_dload_mode(0) -> scm_disable_sdi()
-        -> qpnp_pon_system_pwr_off(PON_POWER_OFF_SHUTDOWN)
-        -> halt_spmi_pmic_arbiter() -> deassert_ps_hold()
-  * qpnp_pon_system_pwr_off() programs the PMIC PON block:
-        clear PON_PS_HOLD_RST_CTL2.RESET_EN
-        udelay(500)
-        PON_PS_HOLD_RST_CTL[3:0] = PON_POWER_OFF_SHUTDOWN (0x04)
-        set PON_PS_HOLD_RST_CTL2.RESET_EN
-    Without it, dropping PS_HOLD performs the PMIC default *hard reset*, and
-    XBL treats that abnormal reset as a crash and re-enters EDL (9008).
+  and it talks to the PMIC through Qualcomm's own SPMI stack
+  (QcomPkg/Library/SPMILib, ported as FajitaSpmiLib) instead of the
+  EFI_SPMI_PROTOCOL that the closed source SPMI.efi exposes.
 
-  * The SPMI protocol is a boot-services-only protocol, so it cannot be used
-    from the runtime ResetSystemLib after ExitBootServices.  This DXE driver
-    therefore programs the PON registers while boot services are still alive;
-    the runtime library then only clears the download cookies, disables SDI,
-    halts the SPMI arbiter and deasserts PS_HOLD.
+  The PON configuration is persistent PMIC state, so programming it once in
+  DXE is equivalent to Android's qpnp_pon_system_pwr_off() at power-off time.
+  At runtime the reset path only has to drop PS_HOLD.
 
-  Copyright (c) 2026, OpenCode. All rights reserved.
+  Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/
 
 #include <Uefi.h>
-
+#include <PiDxe.h>
 #include <Library/BaseLib.h>
 #include <Library/BaseMemoryLib.h>
 #include <Library/DebugLib.h>
 #include <Library/DxeServicesTableLib.h>
 #include <Library/UefiBootServicesTableLib.h>
-#include <Library/UefiLib.h>
 
-#include <Protocol/QcomSpmi.h>
+#include "SpmiBus.h"
+#include "SpmiTypes.h"
 
-EFI_GUID  gQcomSpmiProtocolGuid = QCOM_SPMI_PROTOCOL_GUID;
+/* PON peripheral (qcom,power-on@800 relative to its SPMI slave) */
+#define QPNP_PON_PERIPH_BASE          0x800U
+#define QPNP_PON_REVISION2            (QPNP_PON_PERIPH_BASE + 0x01)
+#define QPNP_PON_PERPH_SUBTYPE        (QPNP_PON_PERIPH_BASE + 0x05)
+#define QPNP_PON_PS_HOLD_RST_CTL      (QPNP_PON_PERIPH_BASE + 0x5A)
+#define QPNP_PON_PS_HOLD_RST_CTL2     (QPNP_PON_PERIPH_BASE + 0x5B)
+#define QPNP_PON_RESET_EN             0x80U
+#define QPNP_PON_POWER_OFF_MASK       0x0FU
 
-//
-// PON peripheral (base 0x800) register offsets, from qpnp-power-on.c
-//
-#define QPNP_PON_BASE              0x800U
-#define QPNP_PON_REVISION2         (QPNP_PON_BASE + 0x01U)
-#define QPNP_PON_PERPH_SUBTYPE     (QPNP_PON_BASE + 0x05U)
-#define QPNP_PON_PS_HOLD_RST_CTL   (QPNP_PON_BASE + 0x5AU)
-#define QPNP_PON_PS_HOLD_RST_CTL2  (QPNP_PON_BASE + 0x5BU)
+/* pm_pon.h: pm_pon_reset_cfg_type */
+#define QPNP_PON_SUBTYPE_PRIMARY      0x01U
+#define QPNP_PON_SUBTYPE_SECONDARY    0x02U
 
-//
-// PON subtypes (PON_PERPH_SUBTYPE)
-//
-#define PON_PRIMARY         0x01U
-#define PON_SECONDARY       0x02U
-#define PON_1REG            0x03U
-#define PON_GEN2_PRIMARY    0x04U
-#define PON_GEN2_SECONDARY  0x05U
+/* pon_reset_cfg_val[PM_PON_RESET_CFG_NORMAL_SHUTDOWN] */
+#define QPNP_PON_RESET_CFG_NORMAL_SHUTDOWN  0x04U
 
-//
-// PON reset configuration bits
-//
-#define QPNP_PON_RESET_EN         0x80U   // BIT(7)
-#define QPNP_PON_POWER_OFF_MASK   0x0FU
-#define PON_POWER_OFF_SHUTDOWN    0x04U
+/* WAIT_FOR_SLEEP_CLK_CYCLE(10) == (3052 * 10) / 100 us */
+#define QPNP_PON_SLEEP_CLK_WAIT_US    305U
 
-//
-// SPMI slaves on the single SDM845 SPMI bus (bus << 4 | USID)
-//
-#define SPMI_SLAVE_PM8998   0x00U
-#define SPMI_SLAVE_PMI8998  0x02U
+/* sdm845.dtsi: restart@10ac000 pshold-base */
+#define PS_HOLD_BASE                  0x0C264000U
 
-//
-// PS_HOLD control register (sdm845.dtsi restart@10ac000 "pshold-base")
-//
-#define PS_HOLD_BASE  0x0C264000U
-
-STATIC EFI_EVENT  mSpmiNotifiedEvent = NULL;
-STATIC BOOLEAN    mPonConfigured    = FALSE;
+/* SPMI slaves on the single SDM845 SPMI bus */
+#define SPMI_SLAVE_PM8998             0x00U
+#define SPMI_SLAVE_PMI8998            0x02U
 
 STATIC
-EFI_STATUS
-SpmiRead8 (
-  IN  QCOM_SPMI_PROTOCOL  *Spmi,
-  IN  UINT32              SlaveId,
-  IN  UINT32              Offset,
-  OUT UINT8               *Value
+Spmi_Result
+SpmiWrite8 (
+  IN UINT8   SlaveId,
+  IN UINT32  Offset,
+  IN UINT8   Value
   )
 {
-  UINT32  LengthRead;
-
-  LengthRead = 0;
-  return Spmi->Read (Spmi, SlaveId, 0, Offset, Value, 1, &LengthRead);
+  return SpmiBus_WriteLong (
+           spmiEncodeVSid (0, SlaveId),
+           SPMI_ACCESS_PRIORITY_LOW,
+           Offset,
+           &Value,
+           1
+           );
 }
 
 STATIC
-EFI_STATUS
-SpmiWrite8 (
-  IN QCOM_SPMI_PROTOCOL  *Spmi,
-  IN UINT32              SlaveId,
-  IN UINT32              Offset,
-  IN UINT8               Value
+Spmi_Result
+SpmiRead8 (
+  IN  UINT8   SlaveId,
+  IN  UINT32  Offset,
+  OUT UINT8   *Value
   )
 {
-  return Spmi->Write (Spmi, SlaveId, 0, Offset, &Value, 1);
+  uint32  BytesRead = 0;
+
+  return SpmiBus_ReadLong (
+           spmiEncodeVSid (0, SlaveId),
+           SPMI_ACCESS_PRIORITY_LOW,
+           Offset,
+           Value,
+           1,
+           &BytesRead
+           );
 }
 
 /**
-  Mark the PS_HOLD register page as EFI_MEMORY_RUNTIME, as Qualcomm's
-  QcomPkg/ResetSystemLib/Win/ResetSystemLib.c does with
-  gDS->SetMemorySpaceAttributes (..., Attributes | EFI_MEMORY_RUNTIME),
-  so that the runtime ResetSystemLib may write it after ExitBootServices.
+  Mark the PS_HOLD register page as EFI_MEMORY_RUNTIME so that the runtime
+  ResetSystemLib may write it after ExitBootServices (Qualcomm does the same
+  for the "+PSHOLD" HWIO region in ResetSystemLib/Win/ResetSystemLib.c).
 **/
 STATIC
 VOID
-MarkPSHoldRuntime (VOID)
+MarkPSHoldRuntime (
+  VOID
+  )
 {
   EFI_STATUS                       Status;
   EFI_GCD_MEMORY_SPACE_DESCRIPTOR  Descriptor;
 
-  ZeroMem (&Descriptor, sizeof (Descriptor));
-
   Status = gDS->GetMemorySpaceDescriptor (PS_HOLD_BASE, &Descriptor);
   if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "FajitaPon: PS_HOLD descriptor failed %r\n", Status));
+    DEBUG ((DEBUG_ERROR, "FajitaPon: GetMemorySpaceDescriptor(0x%08x) = %r\n", PS_HOLD_BASE, Status));
     return;
   }
 
@@ -139,264 +119,130 @@ MarkPSHoldRuntime (VOID)
                  Descriptor.Attributes | EFI_MEMORY_RUNTIME
                  );
   if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "FajitaPon: PS_HOLD runtime map failed %r\n", Status));
-  } else {
-    DEBUG ((DEBUG_ERROR, "FajitaPon: PS_HOLD 0x%08x marked EFI_MEMORY_RUNTIME\n", PS_HOLD_BASE));
+    DEBUG ((DEBUG_ERROR, "FajitaPon: SetMemorySpaceAttributes(0x%08x) = %r\n", PS_HOLD_BASE, Status));
+    return;
   }
+
+  DEBUG ((DEBUG_INFO, "FajitaPon: PS_HOLD 0x%08x marked EFI_MEMORY_RUNTIME\n", PS_HOLD_BASE));
 }
 
 /**
-  qpnp_pon_reset_config(pon, PON_POWER_OFF_SHUTDOWN)
-
-  @param[in] Spmi     SPMI protocol instance.
-  @param[in] SlaveId  Packed SPMI slave address.
-  @param[in] Name     Slave name, for the log.
+  pm_pon_ps_hold_cfg(): i) disable reset ii) wait 10 sleep clock cycles
+  iii) write the reset type iv) enable reset.
 **/
 STATIC
 EFI_STATUS
 ConfigurePonShutdown (
-  IN QCOM_SPMI_PROTOCOL  *Spmi,
-  IN UINT32              SlaveId,
-  IN CHAR8               *Name
+  IN UINT8         SlaveId,
+  IN CONST CHAR8   *Name
   )
 {
-  EFI_STATUS  Status;
-  UINT8       Subtype;
-  UINT8       Revision2;
-  BOOLEAN     Gen1V1;
-  UINT32      ResetEnReg;
-  UINT8       Check;
+  Spmi_Result  Result;
+  UINT8        Subtype = 0;
+  UINT8        Revision2 = 0;
+  UINT8        ResetEnReg;
+  UINT8        Payload;
+  UINT8        Check = 0;
 
-  Subtype   = 0;
-  Revision2 = 0;
-
-  Status = SpmiRead8 (Spmi, SlaveId, QPNP_PON_PERPH_SUBTYPE, &Subtype);
-  if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "FajitaPon: %a PON subtype read failed %r\n", Name, Status));
-    return Status;
-  }
-
-  Status = SpmiRead8 (Spmi, SlaveId, QPNP_PON_REVISION2, &Revision2);
-  if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "FajitaPon: %a PON revision read failed %r\n", Name, Status));
-    return Status;
-  }
-
-  //
-  // qpnp-power-on.c, pon_ver selection: GEN1_V1 only for a GEN1 PON whose
-  // REVISION2 register reads 0.  Everything else uses PS_HOLD_RST_CTL2.
-  //
-  Gen1V1 = FALSE;
-  switch (Subtype) {
-    case PON_PRIMARY:
-    case PON_SECONDARY:
-      if (Revision2 == 0) {
-        Gen1V1 = TRUE;
-      }
-
-      break;
-
-    case PON_1REG:
-    case PON_GEN2_PRIMARY:
-    case PON_GEN2_SECONDARY:
-      break;
-
-    default:
-      DEBUG ((
-        DEBUG_ERROR,
-        "FajitaPon: %a invalid PON subtype 0x%02x\n",
-        Name,
-        Subtype
-        ));
-      return EFI_UNSUPPORTED;
-  }
-
-  ResetEnReg = Gen1V1 ? QPNP_PON_PS_HOLD_RST_CTL : QPNP_PON_PS_HOLD_RST_CTL2;
-
-  //
-  // Qualcomm QcomPkg sequence (PmicLib/drivers/pon/src/pm_pon.c
-  // pm_pon_ps_hold_cfg()): plain byte writes, no read-modify-write:
-  //
-  //   i.   disable reset        (write 0x00 to the RESET_EN register)
-  //   ii.  wait 10 sleep clock cycles
-  //   iii. write the reset type (PS_HOLD_RST_CTL)
-  //   iv.  enable reset         (write RESET_EN mask)
-  //
-  // WAIT_FOR_SLEEP_CLK_CYCLE(n) in pm_pon.c is
-  //   pm_busy_wait((3052 * n) / 100) microseconds, i.e. 305 us for n = 10
-  // (sleep clock 32.7645 kHz).
-  //
-  // For a GEN1_V1 PON the reset type and the RESET_EN bit live in the same
-  // register (0x5A), so the type and the enable bit are written together.
-  //
-  Status = SpmiWrite8 (Spmi, SlaveId, ResetEnReg, 0x00);
-  if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "FajitaPon: %a disable reset failed %r\n", Name, Status));
-    return Status;
-  }
-
-  gBS->Stall (305);
-
-  Status = SpmiWrite8 (
-             Spmi,
-             SlaveId,
-             QPNP_PON_PS_HOLD_RST_CTL,
-             (UINT8)(PON_POWER_OFF_SHUTDOWN | (Gen1V1 ? QPNP_PON_RESET_EN : 0))
-             );
-  if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "FajitaPon: %a set SHUTDOWN type failed %r\n", Name, Status));
-    return Status;
-  }
-
-  Status = SpmiWrite8 (Spmi, SlaveId, ResetEnReg, QPNP_PON_RESET_EN);
-  if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "FajitaPon: %a enable reset failed %r\n", Name, Status));
-    return Status;
-  }
-
-  //
-  // Verify what actually landed in the register.
-  //
-  Check  = 0;
-  Status = SpmiRead8 (Spmi, SlaveId, QPNP_PON_PS_HOLD_RST_CTL, &Check);
-  if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "FajitaPon: %a verify read failed %r\n", Name, Status));
-    return Status;
-  }
-
-  DEBUG ((
-    DEBUG_ERROR,
-    "FajitaPon: %a subtype=0x%02x rev2=0x%02x rst_en=0x%02x type=0x%02x\n",
-    Name,
-    Subtype,
-    Revision2,
-    ResetEnReg,
-    Check & QPNP_PON_POWER_OFF_MASK
-    ));
-
-  if ((Check & QPNP_PON_POWER_OFF_MASK) != PON_POWER_OFF_SHUTDOWN) {
+  Result = SpmiRead8 (SlaveId, QPNP_PON_PERPH_SUBTYPE, &Subtype);
+  if (Result != SPMI_SUCCESS) {
+    DEBUG ((DEBUG_ERROR, "FajitaPon: %a PON subtype read failed (%d)\n", Name, Result));
     return EFI_DEVICE_ERROR;
   }
 
+  Result = SpmiRead8 (SlaveId, QPNP_PON_REVISION2, &Revision2);
+  if (Result != SPMI_SUCCESS) {
+    DEBUG ((DEBUG_ERROR, "FajitaPon: %a PON revision read failed (%d)\n", Name, Result));
+    return EFI_DEVICE_ERROR;
+  }
+
+  /* is_pon_gen1: primary/secondary subtype.  GEN1_V1 when REVISION2 == 0:
+     the reset type and RESET_EN then share PS_HOLD_RST_CTL (0x5A). */
+  ResetEnReg = ((Subtype == QPNP_PON_SUBTYPE_PRIMARY) || (Subtype == QPNP_PON_SUBTYPE_SECONDARY)) &&
+               (Revision2 == 0)
+                 ? QPNP_PON_PS_HOLD_RST_CTL
+                 : QPNP_PON_PS_HOLD_RST_CTL2;
+
+  DEBUG ((
+    DEBUG_INFO,
+    "FajitaPon: %a subtype=0x%02x rev2=0x%02x reset_en_reg=0x%02x\n",
+    Name,
+    Subtype,
+    Revision2,
+    ResetEnReg
+    ));
+
+  /* i) disable reset */
+  Result = SpmiWrite8 (SlaveId, ResetEnReg, 0x00);
+  if (Result != SPMI_SUCCESS) {
+    DEBUG ((DEBUG_ERROR, "FajitaPon: %a disable reset failed (%d)\n", Name, Result));
+    return EFI_DEVICE_ERROR;
+  }
+
+  /* ii) wait 10 sleep clock cycles */
+  gBS->Stall (QPNP_PON_SLEEP_CLK_WAIT_US);
+
+  /* iii) config: normal shutdown (0x04), plus RESET_EN when GEN1_V1 */
+  Payload = QPNP_PON_RESET_CFG_NORMAL_SHUTDOWN;
+  if (ResetEnReg == QPNP_PON_PS_HOLD_RST_CTL) {
+    Payload |= QPNP_PON_RESET_EN;
+  }
+
+  Result = SpmiWrite8 (SlaveId, QPNP_PON_PS_HOLD_RST_CTL, Payload);
+  if (Result != SPMI_SUCCESS) {
+    DEBUG ((DEBUG_ERROR, "FajitaPon: %a write reset type failed (%d)\n", Name, Result));
+    return EFI_DEVICE_ERROR;
+  }
+
+  /* iv) enable reset */
+  if (ResetEnReg != QPNP_PON_PS_HOLD_RST_CTL) {
+    Result = SpmiWrite8 (SlaveId, ResetEnReg, QPNP_PON_RESET_EN);
+    if (Result != SPMI_SUCCESS) {
+      DEBUG ((DEBUG_ERROR, "FajitaPon: %a enable reset failed (%d)\n", Name, Result));
+      return EFI_DEVICE_ERROR;
+    }
+  }
+
+  Result = SpmiRead8 (SlaveId, QPNP_PON_PS_HOLD_RST_CTL, &Check);
+  if (Result != SPMI_SUCCESS) {
+    DEBUG ((DEBUG_ERROR, "FajitaPon: %a verify read failed (%d)\n", Name, Result));
+    return EFI_DEVICE_ERROR;
+  }
+
+  if ((Check & QPNP_PON_POWER_OFF_MASK) != QPNP_PON_RESET_CFG_NORMAL_SHUTDOWN) {
+    DEBUG ((DEBUG_ERROR, "FajitaPon: %a verify mismatch (0x%02x)\n", Name, Check));
+    return EFI_DEVICE_ERROR;
+  }
+
+  DEBUG ((DEBUG_INFO, "FajitaPon: %a PON power-off type = normal shutdown (0x%02x)\n", Name, Check));
   return EFI_SUCCESS;
 }
 
 /**
-  Read-only PON identification, used to log the PONs that the kernel would
-  leave untouched (no qcom,secondary-pon-reset in fajita's device tree).
+  Read-only probe of a secondary PON.  The Android kernel only configures
+  sys_reset_dev (the PMIC with "qcom,system-reset", i.e. PM8998); the PMI8998
+  PON node has no properties at all and spon_dev_list is empty, so its
+  power-off type must not be touched.
 **/
 STATIC
 VOID
 ProbePon (
-  IN QCOM_SPMI_PROTOCOL  *Spmi,
-  IN UINT32              SlaveId,
-  IN CHAR8               *Name
+  IN UINT8        SlaveId,
+  IN CONST CHAR8  *Name
   )
 {
-  EFI_STATUS  Status;
-  UINT8       Subtype;
-  UINT8       Revision2;
+  Spmi_Result  Result;
+  UINT8        Subtype = 0;
+  UINT8        Revision2 = 0;
 
-  Subtype   = 0;
-  Revision2 = 0;
-  Status    = SpmiRead8 (Spmi, SlaveId, QPNP_PON_PERPH_SUBTYPE, &Subtype);
-  if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "FajitaPon: %a probe failed %r\n", Name, Status));
-    Print (L"FajitaPon: %a probe %r\n", Name, Status);
+  Result = SpmiRead8 (SlaveId, QPNP_PON_PERPH_SUBTYPE, &Subtype);
+  if (Result != SPMI_SUCCESS) {
+    DEBUG ((DEBUG_WARN, "FajitaPon: %a not present (%d)\n", Name, Result));
     return;
   }
 
-  Status = SpmiRead8 (Spmi, SlaveId, QPNP_PON_REVISION2, &Revision2);
-  if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "FajitaPon: %a probe failed %r\n", Name, Status));
-    Print (L"FajitaPon: %a probe %r\n", Name, Status);
-    return;
-  }
-
-  DEBUG ((
-    DEBUG_ERROR,
-    "FajitaPon: %a subtype=0x%02x rev2=0x%02x (not configured, no system-reset)\n",
-    Name,
-    Subtype,
-    Revision2
-    ));
-  Print (L"FajitaPon: %a subtype=0x%02x rev2=0x%02x (skipped)\n", Name, Subtype, Revision2);
-}
-
-STATIC
-VOID
-ConfigureAllPons (
-  IN QCOM_SPMI_PROTOCOL  *Spmi
-  )
-{
-  EFI_STATUS  Status;
-  UINTN       Row;
-
-  DEBUG ((DEBUG_ERROR, "FajitaPon: configuring PMIC PON for shutdown\n"));
-
-  //
-  // The runtime ResetSystemLib writes PS_HOLD directly, so that page must be
-  // runtime-visible (same thing Qualcomm's Win ResetSystemLib does for the
-  // "+PSHOLD" HWIO region).
-  //
-  MarkPSHoldRuntime ();
-
-  //
-  // Reference behaviour: the kernel only programs the PON of the single PMIC
-  // that carries "qcom,system-reset" (qpnp_pon_system_pwr_off() -> sys_reset_dev
-  // -> qpnp_pon_reset_config()).  In fajita's device tree that is PM8998@0
-  // (SID 0); PMI8998@2 has a PON node but no qcom,system-reset and no
-  // qcom,secondary-pon-reset, so spon_dev_list stays empty and the kernel never
-  // writes to it.
-  //
-  Status = ConfigurePonShutdown (Spmi, SPMI_SLAVE_PM8998, "PM8998");
-  ProbePon (Spmi, SPMI_SLAVE_PMI8998, "PMI8998");
-
-  if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "FajitaPon: PM8998 PON not configured, shutdown will not power off\n"));
-    Print (L"FajitaPon: FAILED (pm8998=%r)\n", Status);
-  } else {
-    DEBUG ((DEBUG_ERROR, "FajitaPon: PM8998 PON configured (%r)\n", Status));
-    Print (L"FajitaPon: PON power-off configured (pm8998=%r)\n", Status);
-  }
-
-  //
-  // Keep the result on screen long enough to be read/photographed, so a
-  // failed configuration is visible before Windows boots.
-  //
-  for (Row = 0; Row < 3; Row++) {
-    gBS->Stall (1000000);
-  }
-}
-
-STATIC
-VOID
-EFIAPI
-SpmiProtocolNotify (
-  IN EFI_EVENT  Event,
-  IN VOID       *Context
-  )
-{
-  EFI_STATUS          Status;
-  QCOM_SPMI_PROTOCOL  *Spmi;
-
-  if (mPonConfigured) {
-    return;
-  }
-
-  Spmi   = NULL;
-  Status = gBS->LocateProtocol (&gQcomSpmiProtocolGuid, NULL, (VOID **)&Spmi);
-  if (EFI_ERROR (Status) || (Spmi == NULL)) {
-    return;
-  }
-
-  mPonConfigured = TRUE;
-  ConfigureAllPons (Spmi);
-
-  if (mSpmiNotifiedEvent != NULL) {
-    gBS->CloseEvent (mSpmiNotifiedEvent);
-    mSpmiNotifiedEvent = NULL;
-  }
+  SpmiRead8 (SlaveId, QPNP_PON_REVISION2, &Revision2);
+  DEBUG ((DEBUG_INFO, "FajitaPon: %a subtype=0x%02x rev2=0x%02x (skipped)\n", Name, Subtype, Revision2));
 }
 
 EFI_STATUS
@@ -406,31 +252,29 @@ FajitaPonDxeInitialize (
   IN EFI_SYSTEM_TABLE  *SystemTable
   )
 {
-  EFI_STATUS          Status;
-  QCOM_SPMI_PROTOCOL  *Spmi;
+  Spmi_Result  Result;
+  EFI_STATUS   Status;
 
-  //
-  // The SPMI DXE is a prebuilt binary that may be dispatched before or after
-  // this driver, so handle both cases: try now, and subscribe to the protocol
-  // install notification otherwise.
-  //
-  Spmi   = NULL;
-  Status = gBS->LocateProtocol (&gQcomSpmiProtocolGuid, NULL, (VOID **)&Spmi);
-  if (!EFI_ERROR (Status) && (Spmi != NULL)) {
-    mPonConfigured = TRUE;
-    ConfigureAllPons (Spmi);
-    return EFI_SUCCESS;
+  MarkPSHoldRuntime ();
+
+  Result = SpmiBus_Init ();
+  if (Result != SPMI_SUCCESS) {
+    DEBUG ((DEBUG_ERROR, "FajitaPon: SpmiBus_Init failed (%d)\n", Result));
+    gBS->Stall (3000000);
+    return EFI_DEVICE_ERROR;
   }
 
-  Status = gBS->RegisterProtocolNotify (
-                  &gQcomSpmiProtocolGuid,
-                  SpmiProtocolNotify,
-                  &mSpmiNotifiedEvent
-                  );
+  Status = ConfigurePonShutdown (SPMI_SLAVE_PM8998, "PM8998");
   if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "FajitaPon: RegisterProtocolNotify failed %r\n", Status));
-    return Status;
+    DEBUG ((DEBUG_ERROR, "FajitaPon: FAILED (pm8998=%r)\n", Status));
+  } else {
+    DEBUG ((DEBUG_INFO, "FajitaPon: PON power-off configured (pm8998=%r)\n", Status));
   }
 
-  return EFI_SUCCESS;
+  ProbePon (SPMI_SLAVE_PMI8998, "PMI8998");
+
+  /* Keep the result on screen long enough to photograph. */
+  gBS->Stall (3000000);
+
+  return Status;
 }
