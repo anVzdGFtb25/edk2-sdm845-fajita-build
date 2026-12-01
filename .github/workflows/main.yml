@@ -17,6 +17,17 @@ jobs:
       - name: Prepare container (git, ca-certificates)
         run: |
           set -e
+          # GitHub runners live on Azure: archive.ubuntu.com / security.ubuntu.com are frequently
+          # unreachable from the container, while azure.archive.ubuntu.com is in-network.
+          for f in /etc/apt/sources.list /etc/apt/sources.list.d/*; do
+            [ -f "$f" ] || continue
+            sed -i \
+              -e 's|http://archive.ubuntu.com/ubuntu|http://azure.archive.ubuntu.com/ubuntu|g' \
+              -e 's|http://security.ubuntu.com/ubuntu|http://azure.archive.ubuntu.com/ubuntu|g' \
+              -e 's|http://ports.ubuntu.com/ubuntu-ports|http://azure.ports.ubuntu.com/ubuntu-ports|g' \
+              "$f" || true
+          done
+          grep -RhE '^deb ' /etc/apt/sources.list /etc/apt/sources.list.d/ 2>/dev/null | sort -u || true
           apt_retry() {
             for i in 1 2 3 4 5 6; do
               if "$@"; then return 0; fi
