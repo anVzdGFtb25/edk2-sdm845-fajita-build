@@ -37,4 +37,4 @@
   UefiBootServicesTableLib
 
 [BuildOptions]
-  GCC:*_*_AARCH64_CC_FLAGS = -Wno-unused-but-set-variable -Wno-unused-function -Wno-missing-braces -Wno-pointer-sign
+  GCC:*_*_AARCH64_CC_FLAGS = -DSPMI_LOG_COMPILE_LEVEL=2 -Wno-error=cpp -Wno-unused-but-set-variable -Wno-unused-function -Wno-missing-braces -Wno-pointer-sign
