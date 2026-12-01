@@ -265,27 +265,76 @@ ConfigurePonShutdown (
   return EFI_SUCCESS;
 }
 
+/**
+  Read-only PON identification, used to log the PONs that the kernel would
+  leave untouched (no qcom,secondary-pon-reset in fajita's device tree).
+**/
+STATIC
+VOID
+ProbePon (
+  IN QCOM_SPMI_PROTOCOL  *Spmi,
+  IN UINT32              SlaveId,
+  IN CHAR8               *Name
+  )
+{
+  EFI_STATUS  Status;
+  UINT8       Subtype;
+  UINT8       Revision2;
+
+  Subtype   = 0;
+  Revision2 = 0;
+  Status    = SpmiRead8 (Spmi, SlaveId, QPNP_PON_PERPH_SUBTYPE, &Subtype);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "FajitaPon: %a probe failed %r\n", Name, Status));
+    Print (L"FajitaPon: %a probe %r\n", Name, Status);
+    return;
+  }
+
+  Status = SpmiRead8 (Spmi, SlaveId, QPNP_PON_REVISION2, &Revision2);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "FajitaPon: %a probe failed %r\n", Name, Status));
+    Print (L"FajitaPon: %a probe %r\n", Name, Status);
+    return;
+  }
+
+  DEBUG ((
+    DEBUG_ERROR,
+    "FajitaPon: %a subtype=0x%02x rev2=0x%02x (not configured, no system-reset)\n",
+    Name,
+    Subtype,
+    Revision2
+    ));
+  Print (L"FajitaPon: %a subtype=0x%02x rev2=0x%02x (skipped)\n", Name, Subtype, Revision2);
+}
+
 STATIC
 VOID
 ConfigureAllPons (
   IN QCOM_SPMI_PROTOCOL  *Spmi
   )
 {
-  EFI_STATUS  Status1;
-  EFI_STATUS  Status2;
+  EFI_STATUS  Status;
   UINTN       Row;
 
   DEBUG ((DEBUG_ERROR, "FajitaPon: configuring PMIC PON for shutdown\n"));
 
-  Status1 = ConfigurePonShutdown (Spmi, SPMI_SLAVE_PM8998, "PM8998");
-  Status2 = ConfigurePonShutdown (Spmi, SPMI_SLAVE_PMI8998, "PMI8998");
+  //
+  // Reference behaviour: the kernel only programs the PON of the single PMIC
+  // that carries "qcom,system-reset" (qpnp_pon_system_pwr_off() -> sys_reset_dev
+  // -> qpnp_pon_reset_config()).  In fajita's device tree that is PM8998@0
+  // (SID 0); PMI8998@2 has a PON node but no qcom,system-reset and no
+  // qcom,secondary-pon-reset, so spon_dev_list stays empty and the kernel never
+  // writes to it.
+  //
+  Status = ConfigurePonShutdown (Spmi, SPMI_SLAVE_PM8998, "PM8998");
+  ProbePon (Spmi, SPMI_SLAVE_PMI8998, "PMI8998");
 
-  if (EFI_ERROR (Status1) && EFI_ERROR (Status2)) {
-    DEBUG ((DEBUG_ERROR, "FajitaPon: no PON configured, shutdown will not power off\n"));
-    Print (L"FajitaPon: FAILED (pm8998=%r pmi8998=%r)\n", Status1, Status2);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "FajitaPon: PM8998 PON not configured, shutdown will not power off\n"));
+    Print (L"FajitaPon: FAILED (pm8998=%r)\n", Status);
   } else {
-    DEBUG ((DEBUG_ERROR, "FajitaPon: PON configured (pm8998=%r pmi8998=%r)\n", Status1, Status2));
-    Print (L"FajitaPon: PON power-off configured (pm8998=%r pmi8998=%r)\n", Status1, Status2);
+    DEBUG ((DEBUG_ERROR, "FajitaPon: PM8998 PON configured (%r)\n", Status));
+    Print (L"FajitaPon: PON power-off configured (pm8998=%r)\n", Status);
   }
 
   //
