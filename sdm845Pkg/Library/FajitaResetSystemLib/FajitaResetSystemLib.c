@@ -300,12 +300,13 @@ ResetWarm (
   )
 {
   //
-  // Qualcomm ResetSystemLib/Win: EfiResetWarm and EfiResetCold both use
-  // HARD_RESET (0x07).  The Android variant's WARM_RESET (0x01) is exactly the
-  // "warm reset + stale cookie" recipe that makes XBL enter EDL, so this must
-  // follow the Windows/QcomPkg file.
+  // Factory 2021 ResetRuntimeDxe.efi (work\artifacts\reset_dump.c) maps
+  // EfiResetWarm -> WARM_RESET (0x01) and EfiResetCold -> HARD_RESET (0x07).
+  // Keeping them distinct preserves the PON tri-state reading (0x01 = warm/POR,
+  // 0x07 = hard reset).  EDL is only requested by the PlatformSpecific("EDL")
+  // path that writes the TCSR cookie, which we do not implement.
   //
-  FajitaPonReset (PM_PON_RESET_CFG_HARD_RESET);
+  FajitaPonReset (PM_PON_RESET_CFG_WARM_RESET);
   CpuDeadLoop ();
 }
 

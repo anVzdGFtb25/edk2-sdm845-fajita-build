@@ -36,10 +36,22 @@
 #define QPNP_PON_PS_HOLD_RST_CTL    (QPNP_PON_PERIPH_BASE + 0x5A)
 #define QPNP_PON_PS_HOLD_RST_CTL2   (QPNP_PON_PERIPH_BASE + 0x5B)
 #define QPNP_PON_INT_RT_STS         (QPNP_PON_PERIPH_BASE + 0x10)
+/* Latched status keeps the bark after the condition goes away; RT_STS is level. */
+#define QPNP_PON_LATCHED_STS        (QPNP_PON_PERIPH_BASE + 0x18)
 #define QPNP_PON_WDOG_BARK_BIT      0x40
 
-/* Shared IMEM area XBL uses to record why the last reset happened. */
-#define IMEM_SHARED_BASE            0xC1F8DB40U
+/*
+  Shared IMEM area XBL uses to record why the last reset happened.
+  Base is IMEM (0x146BF000); 0xC1F8DB40 is the magic value stored at +0x00,
+  not an address (boot_shared_imem_cookie.h).
+*/
+#define IMEM_SHARED_BASE            0x146BF000U
+#define IMEM_SHARED_MAGIC           0xC1F8DB40U
+#define IMEM_OFF_MAGIC              0x00U   /* shared_imem_magic   */
+#define IMEM_OFF_VERSION            0x04U   /* shared_imem_version, expect 2 */
+#define IMEM_OFF_ABNORMAL_RESET     0x24U   /* 1 = XBL saw a PMIC warm reset */
+#define IMEM_OFF_RESET_STATUS       0x28U   /* AOSS_CC_RESET_STATUS snapshot */
+#define IMEM_OFF_SBL1_ERROR         0x48U   /* != 0 = XBL took an error path */
 
 STATIC
 EFI_STATUS
@@ -210,10 +222,12 @@ FajitaPonReportDxeInitialize (
   UINT8               Ctl = 0;
   UINT8               Ctl2 = 0;
   UINT8               IntRtSts = 0;
-  UINT32              Imem0;
-  UINT32              Imem1;
-  UINT32              Imem2;
-  UINT32              Imem3;
+  UINT8               LatchedSts = 0;
+  UINT32              ImemMagic;
+  UINT32              ImemVersion;
+  UINT32              ImemAbnormal;
+  UINT32              ImemResetStatus;
+  UINT32              ImemSbl1Error;
   Spmi_Result         Result;
   CHAR8               Text[512];
   UINTN               Length;
@@ -230,11 +244,13 @@ FajitaPonReportDxeInitialize (
   SpmiRead8 (SPMI_SLAVE_PM8998, QPNP_PON_PS_HOLD_RST_CTL, &Ctl);
   SpmiRead8 (SPMI_SLAVE_PM8998, QPNP_PON_PS_HOLD_RST_CTL2, &Ctl2);
   SpmiRead8 (SPMI_SLAVE_PM8998, QPNP_PON_INT_RT_STS, &IntRtSts);
+  SpmiRead8 (SPMI_SLAVE_PM8998, QPNP_PON_LATCHED_STS, &LatchedSts);
 
-  Imem0 = MmioRead32 (IMEM_SHARED_BASE + 0x00);
-  Imem1 = MmioRead32 (IMEM_SHARED_BASE + 0x04);
-  Imem2 = MmioRead32 (IMEM_SHARED_BASE + 0x08);
-  Imem3 = MmioRead32 (IMEM_SHARED_BASE + 0x0C);
+  ImemMagic       = MmioRead32 (IMEM_SHARED_BASE + IMEM_OFF_MAGIC);
+  ImemVersion     = MmioRead32 (IMEM_SHARED_BASE + IMEM_OFF_VERSION);
+  ImemAbnormal    = MmioRead32 (IMEM_SHARED_BASE + IMEM_OFF_ABNORMAL_RESET);
+  ImemResetStatus = MmioRead32 (IMEM_SHARED_BASE + IMEM_OFF_RESET_STATUS);
+  ImemSbl1Error   = MmioRead32 (IMEM_SHARED_BASE + IMEM_OFF_SBL1_ERROR);
 
   AsciiPrint ("FajitaPonReport: before: subtype=0x%02x rev2=0x%02x 0x85A=0x%02x 0x85B=0x%02x\n",
               Subtype, Revision2, Ctl, Ctl2);
@@ -261,21 +277,26 @@ FajitaPonReportDxeInitialize (
              "  REVISION2          (0x801) = 0x%02x\r\n"
              "  PS_HOLD_RST_CTL    (0x85A) = 0x%02x   (0x04 = shutdown, 0x07 = hard reset, 0x01 = warm reset/POR)\r\n"
              "  PS_HOLD_RST_CTL2   (0x85B) = 0x%02x   (bit7 = RESET_EN)\r\n"
-             "  PON_INT_RT_STS     (0x810) = 0x%02x   (bit6 = wdog bark)\r\n"
-             "  IMEM 0xC1F8DB40    = %08x %08x %08x %08x\r\n"
+             "  PON_INT_RT_STS     (0x810) = 0x%02x   (bit6 = wdog bark, level)\r\n"
+             "  PON_LATCHED_STS    (0x818) = 0x%02x   (bit6 = wdog bark, latched)\r\n"
+             "  IMEM 0x146BF000 magic=%08x ver=%u abnormal=%u reset_sts=%08x sbl1_err=%u\r\n"
              "\r\n"
              "Interpretation: 0x85A=0x04 -> only the BDS config ran (Windows never"
-             " reached our ResetSystemLib); 0x85A=0x07 -> ResetCold ran;"
-             " 0x85A=0x01 -> PMIC lost power (real POR).\r\n",
+             " reached our ResetSystemLib); 0x85A=0x07 -> hard reset (Cold) ran;"
+             " 0x85A=0x01 -> warm reset ran or PMIC lost power (check IMEM magic:"
+             " magic==0xC1F8DB40 means IMEM survived, i.e. real warm reset;"
+             " magic invalid means real power cycle).\r\n",
              Subtype,
              Revision2,
              Ctl,
              Ctl2,
              IntRtSts,
-             Imem0,
-             Imem1,
-             Imem2,
-             Imem3
+             LatchedSts,
+             ImemMagic,
+             ImemVersion,
+             ImemAbnormal,
+             ImemResetStatus,
+             ImemSbl1Error
              );
 
   AsciiPrint ("\n");
@@ -296,10 +317,11 @@ FajitaPonReportDxeInitialize (
     AsciiPrint ("FajitaPonReport: no ESP found, report is screen-only\n");
   }
 
-  AsciiPrint ("FajitaPonReport: PON_INT_RT_STS=0x%02x (wdog_bark=%d)  IMEM=%08x %08x %08x %08x\n",
+  AsciiPrint ("FajitaPonReport: PON_INT_RT_STS=0x%02x LATCHED=0x%02x (wdog_bark=%d)  IMEM magic=%08x ver=%u abnormal=%u rst=%08x sbl1err=%u\n",
               IntRtSts,
-              ((IntRtSts & QPNP_PON_WDOG_BARK_BIT) ? 1 : 0),
-              Imem0, Imem1, Imem2, Imem3);
+              LatchedSts,
+              ((LatchedSts & QPNP_PON_WDOG_BARK_BIT) ? 1 : 0),
+              ImemMagic, ImemVersion, ImemAbnormal, ImemResetStatus, ImemSbl1Error);
 
   gBS->Stall (5000000);
   return EFI_SUCCESS;
