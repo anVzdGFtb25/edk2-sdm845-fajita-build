@@ -37,7 +37,6 @@
   TimerLib
   DxeServicesTableLib
   UefiBootServicesTableLib
-  UefiRuntimeLib
   UefiRuntimeServicesTableLib
 
 [BuildOptions]
