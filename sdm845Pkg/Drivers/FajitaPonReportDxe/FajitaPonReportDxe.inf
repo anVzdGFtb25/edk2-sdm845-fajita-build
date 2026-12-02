@@ -27,6 +27,7 @@
   BaseMemoryLib
   DebugLib
   FajitaSpmiLib
+  IoLib
   PrintLib
   TimerLib
   UefiBootServicesTableLib
