@@ -9,7 +9,7 @@
   INF_VERSION                    = 0x00010007
   BASE_NAME                      = FajitaSpmiLib
   FILE_GUID                      = 7c1f9a2e-4b63-4d1f-8a55-9d2f0c6b3e11
-  MODULE_TYPE                    = BASE
+  MODULE_TYPE                    = DXE_DRIVER
   VERSION_STRING                 = 1.0
   LIBRARY_CLASS                  = FajitaSpmiLib
 
@@ -22,6 +22,7 @@
   core/hal/hoya/hw/v5/GeniImage.c
   config/hoya/845/SpmiBlock.c
   os/SpmiOsImage.c
+  SPMIRuntime.c
 
 [Packages]
   MdePkg/MdePkg.dec
@@ -34,7 +35,13 @@
   DebugLib
   IoLib
   TimerLib
+  DxeServicesTableLib
   UefiBootServicesTableLib
+  UefiRuntimeLib
+  UefiRuntimeServicesTableLib
 
 [BuildOptions]
   GCC:*_*_AARCH64_CC_FLAGS = -DSPMI_LOG_COMPILE_LEVEL=2 -Wno-error=cpp -Wno-error=pointer-to-int-cast -Wno-error=int-to-pointer-cast -Wno-unused-but-set-variable -Wno-unused-function -Wno-missing-braces -Wno-pointer-sign
+
+[Guids]
+  gEfiEventVirtualAddressChangeGuid

@@ -31,6 +31,15 @@
 #include "SpmiBus.h"
 #include "SpmiTypes.h"
 
+//
+// SPMIRuntime.c (Qualcomm SPMIRuntimeLib port)
+//
+extern EFI_STATUS
+EFIAPI
+FajitaSpmiRuntimeInit (
+  VOID
+  );
+
 /* PON peripheral (qcom,power-on@800 relative to its SPMI slave) */
 #define QPNP_PON_PERIPH_BASE          0x800U
 #define QPNP_PON_REVISION2            (QPNP_PON_PERIPH_BASE + 0x01)
@@ -291,6 +300,17 @@ FajitaPonDxeInitialize (
     AsciiPrint ("FajitaPon: SpmiBus_Init failed (%d)\n", Result);
     gBS->Stall (30000000);
     return EFI_DEVICE_ERROR;
+  }
+
+  //
+  // Qualcomm SPMIRuntimeLib: mark the 40 MB PMIC arbiter window as
+  // EFI_MEMORY_RUNTIME so the runtime ResetSystemLib can still program PON.
+  //
+  Status = FajitaSpmiRuntimeInit ();
+  if (EFI_ERROR (Status)) {
+    AsciiPrint ("FajitaPon: FajitaSpmiRuntimeInit = %r\n", Status);
+  } else {
+    AsciiPrint ("FajitaPon: SPMI runtime window marked\n");
   }
 
   Status = ConfigurePonShutdown (SPMI_SLAVE_PM8998, "PM8998");
