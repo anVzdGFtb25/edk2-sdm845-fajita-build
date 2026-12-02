@@ -295,6 +295,11 @@ FajitaPonReportDxeInitialize (
     AsciiPrint ("FajitaPonReport: no ESP found, report is screen-only\n");
   }
 
-  gBS->Stall (20000000);
+  AsciiPrint ("FajitaPonReport: PON_INT_RT_STS=0x%02x (wdog_bark=%d)  IMEM=%08x %08x %08x %08x\n",
+              IntRtSts,
+              ((IntRtSts & QPNP_PON_WDOG_BARK_BIT) ? 1 : 0),
+              Imem0, Imem1, Imem2, Imem3);
+
+  gBS->Stall (5000000);
   return EFI_SUCCESS;
 }
