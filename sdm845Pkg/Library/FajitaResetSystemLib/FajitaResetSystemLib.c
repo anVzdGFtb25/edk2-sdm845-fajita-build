@@ -84,19 +84,6 @@
 #define PM_PON_RESET_CFG_HARD_RESET       0x07U
 
 //
-// Framebuffer diagnostic markers: the colour left on screen proves which
-// reset path Windows actually invoked.
-//
-#define FB_BASE          0x9D400000U
-#define FB_WIDTH         1080U
-#define FB_MARK_ROWS     400U
-#define FB_COLOR_RED     0x00FF0000U
-#define FB_COLOR_GREEN   0x0000FF00U
-#define FB_COLOR_BLUE    0x000000FFU
-#define FB_COLOR_YELLOW  0x00FFFF00U
-#define FB_COLOR_WHITE   0x00FFFFFFU
-
-//
 // Runtime-safe busy waits (no boot services, no timer library).
 //
 #define PSHOLD_WAIT_SPINS  0x20000000ULL
@@ -113,23 +100,6 @@ FajitaBusyWait (
   Count = 0;
   while (Count < Spins) {
     Count++;
-  }
-}
-
-STATIC
-VOID
-FajitaMarkScreen (
-  IN UINT32  Color
-  )
-{
-  volatile UINT32  *FrameBuffer;
-  UINTN            Index;
-  UINTN            Count;
-
-  FrameBuffer = (volatile UINT32 *)(UINTN)FB_BASE;
-  Count       = (UINTN)FB_WIDTH * FB_MARK_ROWS;
-  for (Index = 0; Index < Count; Index++) {
-    FrameBuffer[Index] = Color;
   }
 }
 
@@ -247,14 +217,11 @@ FajitaClearDloadModeAndSdi (
 STATIC
 VOID
 FajitaPonReset (
-  IN UINT32  Color,
-  IN UINT8   ResetType
+  IN UINT8  ResetType
   )
 {
   EFI_STATUS   Status;
   Spmi_Result  SpmiStatus;
-
-  FajitaMarkScreen (Color);
 
   SpmiStatus = SpmiBus_Init ();
   if (SpmiStatus == SPMI_SUCCESS) {
@@ -303,8 +270,7 @@ ResetShutdown (
   VOID
   )
 {
-  FajitaPonReset (FB_COLOR_RED, PM_PON_RESET_CFG_NORMAL_SHUTDOWN);
-  FajitaMarkScreen (FB_COLOR_WHITE);
+  FajitaPonReset (PM_PON_RESET_CFG_NORMAL_SHUTDOWN);
   CpuDeadLoop ();
 }
 
@@ -314,8 +280,7 @@ ResetCold (
   VOID
   )
 {
-  FajitaPonReset (FB_COLOR_GREEN, PM_PON_RESET_CFG_HARD_RESET);
-  FajitaMarkScreen (FB_COLOR_WHITE);
+  FajitaPonReset (PM_PON_RESET_CFG_HARD_RESET);
   CpuDeadLoop ();
 }
 
@@ -325,8 +290,7 @@ ResetWarm (
   VOID
   )
 {
-  FajitaPonReset (FB_COLOR_BLUE, PM_PON_RESET_CFG_WARM_RESET);
-  FajitaMarkScreen (FB_COLOR_WHITE);
+  FajitaPonReset (PM_PON_RESET_CFG_WARM_RESET);
   CpuDeadLoop ();
 }
 
@@ -337,7 +301,6 @@ ResetPlatformSpecific (
   IN VOID   *ResetData OPTIONAL
   )
 {
-  FajitaPonReset (FB_COLOR_YELLOW, PM_PON_RESET_CFG_HARD_RESET);
-  FajitaMarkScreen (FB_COLOR_WHITE);
+  FajitaPonReset (PM_PON_RESET_CFG_HARD_RESET);
   CpuDeadLoop ();
 }

@@ -31,15 +31,6 @@
 #include "SpmiBus.h"
 #include "SpmiTypes.h"
 
-//
-// SPMIRuntime.c (Qualcomm SPMIRuntimeLib port)
-//
-extern EFI_STATUS
-EFIAPI
-FajitaSpmiRuntimeInit (
-  VOID
-  );
-
 /* PON peripheral (qcom,power-on@800 relative to its SPMI slave) */
 #define QPNP_PON_PERIPH_BASE          0x800U
 #define QPNP_PON_REVISION2            (QPNP_PON_PERIPH_BASE + 0x01)
@@ -61,13 +52,6 @@ FajitaSpmiRuntimeInit (
 
 /* sdm845.dtsi: restart@10ac000 pshold-base */
 #define PS_HOLD_BASE                  0x0C264000U
-
-//
-// Framebuffer page range marked runtime as well: FajitaResetSystemLib paints a
-// colour there to prove which reset path ran.
-//
-#define FB_BASE                       0x9D400000U
-#define FB_RUNTIME_SIZE               0x00A00000U
 
 /* SPMI slaves on the single SDM845 SPMI bus */
 #define SPMI_SLAVE_PM8998             0x00U
@@ -141,22 +125,6 @@ MarkPSHoldRuntime (
   }
 
   AsciiPrint ("FajitaPon: PS_HOLD 0x%08x marked EFI_MEMORY_RUNTIME\n", PS_HOLD_BASE);
-
-  //
-  // Same for the framebuffer, which the runtime ResetSystemLib writes as a
-  // diagnostic marker.
-  //
-  Status = gDS->GetMemorySpaceDescriptor (FB_BASE, &Descriptor);
-  if (!EFI_ERROR (Status)) {
-    Status = gDS->SetMemorySpaceAttributes (
-                   FB_BASE,
-                   FB_RUNTIME_SIZE,
-                   Descriptor.Attributes | EFI_MEMORY_RUNTIME
-                   );
-    if (!EFI_ERROR (Status)) {
-      AsciiPrint ("FajitaPon: FB 0x%08x marked EFI_MEMORY_RUNTIME\n", FB_BASE);
-    }
-  }
 }
 
 /**
@@ -300,17 +268,6 @@ FajitaPonDxeInitialize (
     AsciiPrint ("FajitaPon: SpmiBus_Init failed (%d)\n", Result);
     gBS->Stall (30000000);
     return EFI_DEVICE_ERROR;
-  }
-
-  //
-  // Qualcomm SPMIRuntimeLib: mark the 40 MB PMIC arbiter window as
-  // EFI_MEMORY_RUNTIME so the runtime ResetSystemLib can still program PON.
-  //
-  Status = FajitaSpmiRuntimeInit ();
-  if (EFI_ERROR (Status)) {
-    AsciiPrint ("FajitaPon: FajitaSpmiRuntimeInit = %r\n", Status);
-  } else {
-    AsciiPrint ("FajitaPon: SPMI runtime window marked\n");
   }
 
   Status = ConfigurePonShutdown (SPMI_SLAVE_PM8998, "PM8998");

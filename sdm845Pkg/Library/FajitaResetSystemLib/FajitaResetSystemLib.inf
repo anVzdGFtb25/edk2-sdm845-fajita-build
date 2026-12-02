@@ -31,4 +31,5 @@
   BaseMemoryLib
   DebugLib
   FajitaSpmiLib
+  FajitaSpmiRuntimeLib
   IoLib

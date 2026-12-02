@@ -1,0 +1,43 @@
+## @file
+#  Qualcomm SPMIRuntimeLib (boot_images/QcomPkg/Library/SPMIRuntimeLib),
+#  unmodified apart from the Timetick_RunTimeInit() stand-in.
+#
+#  This is the piece that makes SPMI usable after ExitBootServices(): the
+#  library constructor marks the PMIC arbiter window EFI_MEMORY_RUNTIME and
+#  converts its base pointer on the virtual address change event, exactly like
+#  Qualcomm's original.  Its module type must be DXE_RUNTIME_DRIVER, which is
+#  what UefiRuntimeLib requires.
+#
+#  Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+[Defines]
+  INF_VERSION                    = 0x00010007
+  BASE_NAME                      = FajitaSpmiRuntimeLib
+  FILE_GUID                      = 2d9c1b47-6e05-4a3c-9f21-5b7c8d0e4a63
+  MODULE_TYPE                    = DXE_RUNTIME_DRIVER
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = FajitaSpmiRuntimeLib
+  CONSTRUCTOR                    = SPMIRuntimeLibInitialize
+
+[Sources]
+  SPMIRuntime.c
+  TimetickRunTime.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  sdm845Pkg/sdm845Pkg.dec
+
+[LibraryClasses]
+  BaseLib
+  DebugLib
+  DxeServicesTableLib
+  FajitaSpmiLib
+  IoLib
+  UefiBootServicesTableLib
+  UefiRuntimeLib
+  UefiRuntimeServicesTableLib
+
+[Guids]
+  gEfiEventVirtualAddressChangeGuid
