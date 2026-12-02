@@ -299,7 +299,13 @@ ResetWarm (
   VOID
   )
 {
-  FajitaPonReset (PM_PON_RESET_CFG_WARM_RESET);
+  //
+  // Qualcomm ResetSystemLib/Win: EfiResetWarm and EfiResetCold both use
+  // HARD_RESET (0x07).  The Android variant's WARM_RESET (0x01) is exactly the
+  // "warm reset + stale cookie" recipe that makes XBL enter EDL, so this must
+  // follow the Windows/QcomPkg file.
+  //
+  FajitaPonReset (PM_PON_RESET_CFG_HARD_RESET);
   CpuDeadLoop ();
 }
 
