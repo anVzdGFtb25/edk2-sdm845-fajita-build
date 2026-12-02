@@ -56,6 +56,19 @@
 #define PS_HOLD_BASE     0x0C264000U
 
 //
+// Framebuffer used as a runtime diagnostic: the colour left on screen proves
+// which reset path Windows actually invoked.  PcdMipiFrameBufferAddress =
+// 0x9D400000, 1080x2340, 32 bpp (fajita.dsc).
+//
+#define FB_BASE          0x9D400000U
+#define FB_WIDTH         1080U
+#define FB_MARK_ROWS     400U
+#define FB_COLOR_RED     0x00FF0000U
+#define FB_COLOR_GREEN   0x0000FF00U
+#define FB_COLOR_BLUE    0x000000FFU
+#define FB_COLOR_WHITE   0x00FFFFFFU
+
+//
 // PSCI (ArmStdSmc)
 //
 #define PSCI_SYSTEM_RESET  0x84000009U
@@ -83,6 +96,30 @@ FajitaBusyWait (
   Count = 0;
   while (Count < Spins) {
     Count++;
+  }
+}
+
+/**
+  Paint the top rows of the framebuffer with a solid colour.
+
+  Used as a runtime marker: the colour that stays on screen after a reset
+  tells us which ResetSystemLib entry point Windows really called.  A handful
+  of rows is enough to be seen and keeps the write burst small.
+**/
+STATIC
+VOID
+FajitaMarkScreen (
+  IN UINT32  Color
+  )
+{
+  volatile UINT32  *FrameBuffer;
+  UINTN            Index;
+  UINTN            Count;
+
+  FrameBuffer = (volatile UINT32 *)(UINTN)FB_BASE;
+  Count       = (UINTN)FB_WIDTH * FB_MARK_ROWS;
+  for (Index = 0; Index < Count; Index++) {
+    FrameBuffer[Index] = Color;
   }
 }
 
@@ -198,6 +235,7 @@ ResetShutdown (
   )
 {
   DEBUG ((DEBUG_INFO, "FajitaReset: do_msm_poweroff()\n"));
+  FajitaMarkScreen (FB_COLOR_RED);
 
   //
   // 1. set_dload_mode(0) + 2. scm_disable_sdi()
@@ -249,6 +287,7 @@ ResetCold (
   )
 {
   FajitaClearDloadModeAndSdi ();
+  FajitaMarkScreen (FB_COLOR_GREEN);
   PsciCall (PSCI_SYSTEM_RESET);
   CpuDeadLoop ();
 }
@@ -260,6 +299,7 @@ ResetWarm (
   )
 {
   FajitaClearDloadModeAndSdi ();
+  FajitaMarkScreen (FB_COLOR_BLUE);
   PsciCall (PSCI_SYSTEM_RESET);
   CpuDeadLoop ();
 }
@@ -272,6 +312,7 @@ ResetPlatformSpecific (
   )
 {
   FajitaClearDloadModeAndSdi ();
+  FajitaMarkScreen (FB_COLOR_WHITE);
   PsciCall (PSCI_SYSTEM_RESET);
   CpuDeadLoop ();
 }
