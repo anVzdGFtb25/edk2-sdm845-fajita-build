@@ -34,6 +34,11 @@
 #define QPNP_PON_PERPH_SUBTYPE      (QPNP_PON_PERIPH_BASE + 0x05)
 #define QPNP_PON_PS_HOLD_RST_CTL    (QPNP_PON_PERIPH_BASE + 0x5A)
 #define QPNP_PON_PS_HOLD_RST_CTL2   (QPNP_PON_PERIPH_BASE + 0x5B)
+#define QPNP_PON_INT_RT_STS         (QPNP_PON_PERIPH_BASE + 0x10)
+#define QPNP_PON_WDOG_BARK_BIT      0x40
+
+/* Shared IMEM area XBL uses to record why the last reset happened. */
+#define IMEM_SHARED_BASE            0xC1F8DB40U
 
 STATIC
 EFI_STATUS
@@ -203,6 +208,11 @@ FajitaPonReportDxeInitialize (
   UINT8               Revision2 = 0;
   UINT8               Ctl = 0;
   UINT8               Ctl2 = 0;
+  UINT8               IntRtSts = 0;
+  UINT32              Imem0;
+  UINT32              Imem1;
+  UINT32              Imem2;
+  UINT32              Imem3;
   Spmi_Result         Result;
   CHAR8               Text[512];
   UINTN               Length;
@@ -218,6 +228,12 @@ FajitaPonReportDxeInitialize (
   SpmiRead8 (SPMI_SLAVE_PM8998, QPNP_PON_REVISION2, &Revision2);
   SpmiRead8 (SPMI_SLAVE_PM8998, QPNP_PON_PS_HOLD_RST_CTL, &Ctl);
   SpmiRead8 (SPMI_SLAVE_PM8998, QPNP_PON_PS_HOLD_RST_CTL2, &Ctl2);
+  SpmiRead8 (SPMI_SLAVE_PM8998, QPNP_PON_INT_RT_STS, &IntRtSts);
+
+  Imem0 = MmioRead32 (IMEM_SHARED_BASE + 0x00);
+  Imem1 = MmioRead32 (IMEM_SHARED_BASE + 0x04);
+  Imem2 = MmioRead32 (IMEM_SHARED_BASE + 0x08);
+  Imem3 = MmioRead32 (IMEM_SHARED_BASE + 0x0C);
 
   AsciiPrint ("FajitaPonReport: before: subtype=0x%02x rev2=0x%02x 0x85A=0x%02x 0x85B=0x%02x\n",
               Subtype, Revision2, Ctl, Ctl2);
@@ -242,12 +258,23 @@ FajitaPonReportDxeInitialize (
              "fajita PON report (PM8998, SPMI slave 0)\r\n"
              "  PERPH_SUBTYPE      (0x805) = 0x%02x\r\n"
              "  REVISION2          (0x801) = 0x%02x\r\n"
-             "  PS_HOLD_RST_CTL    (0x85A) = 0x%02x   (low nibble 0x04 = NORMAL_SHUTDOWN)\r\n"
-             "  PS_HOLD_RST_CTL2   (0x85B) = 0x%02x   (bit7 = RESET_EN)\r\n",
+             "  PS_HOLD_RST_CTL    (0x85A) = 0x%02x   (0x04 = shutdown, 0x07 = hard reset, 0x01 = warm reset/POR)\r\n"
+             "  PS_HOLD_RST_CTL2   (0x85B) = 0x%02x   (bit7 = RESET_EN)\r\n"
+             "  PON_INT_RT_STS     (0x810) = 0x%02x   (bit6 = wdog bark)\r\n"
+             "  IMEM 0xC1F8DB40    = %08x %08x %08x %08x\r\n"
+             "\r\n"
+             "Interpretation: 0x85A=0x04 -> only the BDS config ran (Windows never"
+             " reached our ResetSystemLib); 0x85A=0x07 -> ResetCold ran;"
+             " 0x85A=0x01 -> PMIC lost power (real POR).\r\n",
              Subtype,
              Revision2,
              Ctl,
-             Ctl2
+             Ctl2,
+             IntRtSts,
+             Imem0,
+             Imem1,
+             Imem2,
+             Imem3
              );
 
   AsciiPrint ("\n");

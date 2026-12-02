@@ -180,6 +180,14 @@ FajitaClearDloadModeAndSdi (
 {
   UINT64  Status;
 
+  //
+  // msm-poweroff.c set_dload_mode(0): the IMEM cookie is cleared with a plain
+  // write first, then the SCM call is issued.  Qualcomm checks both, so the
+  // memory write must not depend on the SCM call succeeding.
+  //
+  MmioWrite32 (IMEM_BASE, 0);
+  MmioWrite32 (IMEM_BASE + 4, 0);
+
   Status = ScmSipCall (
              SCM_SIP_FNID (SCM_SVC_IO, SCM_IO_WRITE),
              IMEM_BASE,
@@ -187,9 +195,10 @@ FajitaClearDloadModeAndSdi (
              SCM_ARGS_2
              );
   if (Status != 0) {
-    MmioWrite32 (IMEM_BASE, 0);
-    MmioWrite32 (IMEM_BASE + 4, 0);
+    DEBUG ((DEBUG_ERROR, "FajitaReset: SCM IO write failed (0x%lx)\n", Status));
   }
+
+  MmioWrite32 (TCSR_BOOT_MISC, 0);
 
   Status = ScmSipCall (
              SCM_SIP_FNID (SCM_SVC_BOOT, SCM_DLOAD_CMD),
@@ -198,7 +207,7 @@ FajitaClearDloadModeAndSdi (
              SCM_ARGS_2
              );
   if (Status != 0) {
-    MmioWrite32 (TCSR_BOOT_MISC, 0);
+    DEBUG ((DEBUG_ERROR, "FajitaReset: SCM dload cmd failed (0x%lx)\n", Status));
   }
 
   ScmSipCall (
