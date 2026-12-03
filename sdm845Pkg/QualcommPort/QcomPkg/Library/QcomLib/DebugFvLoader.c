@@ -870,7 +870,8 @@ LoadDebugFv( VOID )
   
   // Try reading the FV info from RAM 
   if (ReadFromRAM) {
-      TempRamBuff = (UINTN)PcdGet64(PcdEmbeddedFdBaseAddress) + (UINTN)PcdGet64(PcdEmbeddedFdSize); 
+      /* edk2 master declares these two as UINT32 (boot_images' fork had UINT64). */
+      TempRamBuff = (UINTN)PcdGet32(PcdEmbeddedFdBaseAddress) + (UINTN)PcdGet32(PcdEmbeddedFdSize); 
       FvInfoPtr = (FvInfoSectorType *)TempRamBuff;
   
       // Validate the FV info sector 
