@@ -21,6 +21,7 @@
 [LibraryClasses.common]
   CookieLib|sdm845Pkg/Library/FajitaCookieLib/FajitaCookieLib.inf
   SDILib|sdm845Pkg/Library/FajitaSdiLib/FajitaSdiLib.inf
+  FajitaHwioShim|sdm845Pkg/Library/FajitaHwioShim/FajitaHwioShim.inf
   FajitaSpmiLib|sdm845Pkg/Library/FajitaSpmiRuntimeLib/FajitaSpmiLib.inf
   FajitaSpmiRuntimeLib|sdm845Pkg/Library/FajitaSpmiRuntimeSvc/FajitaSpmiRuntimeLib.inf
   FajitaPmicPonLib|sdm845Pkg/Library/FajitaPmicPonLib/FajitaPmicPonLib.inf
@@ -241,7 +242,6 @@
 
   sdm845Pkg/Drivers/sdm845Dxe/sdm845Dxe.inf
   sdm845Pkg/Drivers/SimpleFbDxe/SimpleFbDxe.inf
-  sdm845Pkg/Drivers/FajitaPonDxe/FajitaPonDxe.inf
 sdm845Pkg/Drivers/FajitaPonReportDxe/FajitaPonReportDxe.inf
 
   #

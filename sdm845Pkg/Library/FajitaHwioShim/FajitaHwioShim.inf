@@ -1,0 +1,32 @@
+## @file
+#  FajitaHwioShim - stand-in for EFI_HWIO_PROTOCOL.MapRegion().
+#
+#  Only the "+PSHOLD" region is implemented; the address comes from
+#  PcdPsHoldAddress, which is generated out of uefiplat-fajita.cfg
+#  (FajitaPlatformConfig.h).  This is a shim, not Qualcomm code.
+#
+#  Copyright (c) 2026, OpenCode. All rights reserved.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+[Defines]
+  INF_VERSION                    = 0x00010007
+  BASE_NAME                      = FajitaHwioShim
+  FILE_GUID                      = 8a4c2e10-5f37-4dba-9c62-1e7b3d4a5f90
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = FajitaHwioShim
+
+[Sources]
+  FajitaHwioShim.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  sdm845Pkg/sdm845Pkg.dec
+
+[LibraryClasses]
+  BaseLib
+  DebugLib
+  PcdLib
+
+[FixedPcd]
+  gsdm845PkgTokenSpaceGuid.PcdPsHoldAddress
