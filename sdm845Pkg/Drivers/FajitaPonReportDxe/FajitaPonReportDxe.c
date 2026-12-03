@@ -1211,6 +1211,10 @@ FajitaPonReportDxeInitialize (
               ((LatchedSts & QPNP_PON_WDOG_BARK_BIT) ? 1 : 0),
               ImemMagic, ImemVersion, ImemAbnormal, ImemResetStatus, ImemSbl1Error);
 
-  gBS->Stall (5000000);
+  //
+  // No screen-hold delay any more: every value above is also written to the
+  // OP6TLOG partition (fajita-log.txt / fajita-pon.txt / fajita-reset.txt), so
+  // there is no need to keep the boot paused for a photograph.
+  //
   return EFI_SUCCESS;
 }
