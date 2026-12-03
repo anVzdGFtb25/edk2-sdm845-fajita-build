@@ -3,9 +3,9 @@
 # --- vendored Qualcomm tree -------------------------------------------------
 # sdm845Pkg/QualcommPort/QcomPkg is copied byte-for-byte out of boot_images
 # (xbl2nd) QcomPkg.  Disable every kind of EOL / text normalisation so the
-# committed blobs can be re-hashed against the source tree 1:1, and so the
-# factory config payloads (which are LF inside the flash image) stay LF.
+# committed blobs can be re-hashed against the source tree 1:1.
 sdm845Pkg/QualcommPort/QcomPkg/** -text
-sdm845Pkg/QualcommPort/QcomPkg/**/*.bmp binary
-sdm845Pkg/QualcommPort/QcomPkg/**/*.efi binary
-sdm845Pkg/QualcommPort/QcomPkg/**/*.PROVISION binary
+
+# Payload carved out of the factory flash image.  Must stay byte-exact: the
+# .cfg/.PROVISION files are LF inside the image, and every BMP is verbatim.
+sdm845Pkg/QualcommPort/ChargerData/** binary

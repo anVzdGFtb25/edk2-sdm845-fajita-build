@@ -11,6 +11,17 @@
 # the boot_images XBLCore.
 #
 
+[Packages]
+  #
+  # ChargerPortPkg is listed at platform level so that *every* module gets
+  #   -I sdm845Pkg/QualcommPort/ChargerPortPkg/Include   (compat headers)
+  #   -I sdm845Pkg/QualcommPort/QcomPkg                  (boot_images <Include/...>)
+  # without editing a single vendored .inf.  QcomPkg itself is deliberately NOT
+  # listed here: modules pick its include tree up through their own
+  # [Packages] entry, exactly as in boot_images.
+  #
+  ChargerPortPkg/ChargerPortPkg.dec
+
 [LibraryClasses.common]
   #
   # Charger stack (mirrors SDM845Pkg/LA/NapaliShared.dsc.inc lines 80-167)
@@ -42,7 +53,7 @@
   # MdePkg BasePrintLib (already global) and do not use PrintShLib.
   #
 
-  UncachedMemoryAllocationLib|ArmPkg/Library/UncachedMemoryAllocationLib/UncachedMemoryAllocationLib.inf
+  UncachedMemoryAllocationLib|ChargerPortPkg/Library/UncachedMemoryAllocationLib/UncachedMemoryAllocationLib.inf
 
 [PcdsFixedAtBuild.common]
   #

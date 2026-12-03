@@ -1,0 +1,32 @@
+#/** @file UncachedMemoryAllocationLib.inf
+#
+#  Compatibility instance of ArmPkg's removed UncachedMemoryAllocationLib.
+#  See UncachedMemoryAllocationLib.c for why this exists.
+#
+#  Copyright (c) 2026, OpenCode. All rights reserved.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+#**/
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = UncachedMemoryAllocationLib
+  FILE_GUID                      = 9C2B4A17-5D3E-4B77-8E19-3A0C5F1D2B64
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = UncachedMemoryAllocationLib
+
+[Sources]
+  UncachedMemoryAllocationLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  ChargerPortPkg/ChargerPortPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  MemoryAllocationLib
+  UefiBootServicesTableLib
+  DxeServicesTableLib

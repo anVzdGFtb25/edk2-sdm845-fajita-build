@@ -2,16 +2,22 @@
 
   Glue package for the vendored Qualcomm charger / thermal stack.
 
-  The vendored tree under sdm845Pkg/QualcommPort/QcomPkg is byte-identical to
-  boot_images/QcomPkg.  Two things it cannot do on its own in this EDK2 tree:
+  The tree under sdm845Pkg/QualcommPort/QcomPkg is byte-identical to
+  boot_images/QcomPkg -- not one line, not one .inf, was edited.  Two things it
+  cannot do on its own in this EDK2 tree, both handled here:
 
     * Qualcomm's own build puts the *package root* on the compiler include
-      path, so their sources say  #include <Include/Protocol/EFIChargerEx.h>
-      while EDK2 only exports <Package>/Include.  [Includes] below re-creates
-      that extra -I so not a single Qualcomm source line has to change.
+      path, so their sources say   #include <Include/Protocol/EFIChargerEx.h>
+      while EDK2 only exports <Package>/Include.  ../QcomPkg below re-creates
+      that extra -I.
 
-    * nothing else.  All GUID / protocol / PCD declarations still come from the
-      unmodified QcomPkg.dec.
+    * edk2 removed ArmPkg's UncachedMemoryAllocationLib after the revision the
+      Qualcomm sources were written against, so Include/Library/
+      UncachedMemoryAllocationLib.h ships here and
+      Library/UncachedMemoryAllocationLib/ provides the instance.
+
+  This package declares no GUIDs and no PCDs: every GUID / protocol / PCD still
+  comes from the unmodified QcomPkg.dec.
 
   Copyright (c) 2026, OpenCode. All rights reserved.
   SPDX-License-Identifier: BSD-2-Clause-Patent
@@ -23,5 +29,12 @@
   PACKAGE_GUID                   = 6f2f4d0b-9a51-4c47-9d0e-1f0d6a3b51c7
   PACKAGE_VERSION                = 0.1
 
+#
+# `Include` first: it carries UncachedMemoryAllocationLib.h for every module.
+# `../QcomPkg` last: the boot_images package root, only for the <Include/...>
+# spelling used by the Qualcomm sources.  Both come after each module's own
+# package list, so nothing here shadows MdePkg.
+#
 [Includes.common]
+  Include
   ../QcomPkg

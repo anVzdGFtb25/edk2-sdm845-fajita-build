@@ -39,7 +39,6 @@
   MdePkg/MdePkg.dec
   EmbeddedPkg/EmbeddedPkg.dec
   QcomPkg/QcomPkg.dec
-  ChargerPortPkg/ChargerPortPkg.dec   # (local glue) see sdm845Pkg/QualcommPort/ChargerPortPkg
 
 
 #[BuildOptions.AARCH64]
