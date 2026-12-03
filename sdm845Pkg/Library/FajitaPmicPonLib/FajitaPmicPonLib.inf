@@ -21,6 +21,7 @@
   FajitaPmicPon.c
 
   QcomPkg/Library/PmicLib/drivers/pon/src/pm_pon.c
+  QcomPkg/Library/PmicLib/drivers/pon/src/pm_pon_wdog.c
   QcomPkg/Library/PmicLib/app/pon/src/pm_app_pon.c
   QcomPkg/Library/PmicLib/comm/spmi_lite/src/pm_comm_spmi_lite.c
   QcomPkg/Library/PmicLib/target/sdm845_pm8998_pmi8998/system/src/pm_pon_target.c
@@ -37,6 +38,7 @@
   BaseMemoryLib
   DebugLib
   FajitaSpmiLib
+  PrintLib
   TimerLib
 
 [BuildOptions]

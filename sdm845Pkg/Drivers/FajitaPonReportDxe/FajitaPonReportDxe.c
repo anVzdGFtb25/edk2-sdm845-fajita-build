@@ -33,6 +33,7 @@
 #include <FajitaPlatformConfig.h>
 #include <Library/FajitaRuntimeMarkLib.h>
 
+#include "FajitaPmicPon.h"
 #include "SpmiBus.h"
 #include "SpmiTypes.h"
 
@@ -281,7 +282,11 @@ FajitaPonReportDxeInitialize (
   UINT32              ImemSbl1Error;
   UINT32              TcsrBootMisc;
   Spmi_Result         Result;
-  CHAR8               Text[1024];
+  Spmi_Result         SpmiStatus;
+  BOOLEAN             PonSpmiReady;
+  UINTN               ReasonsLength;
+  CHAR8               Reasons[768];
+  CHAR8               Text[2048];
   UINTN               Length;
 
   Status = gBS->LocateProtocol (&gQcomSpmiProtocolGuid, NULL, (VOID **)&mSpmiProtocol);
@@ -296,6 +301,19 @@ FajitaPonReportDxeInitialize (
       /* Kept for compatibility with an FV that has no FajitaSpmiDxe. */
       AsciiPrint ("FajitaPonReport: no SPMI protocol (%r), SpmiBus_Init returned %d (bus already up, continuing)\n", Status, Result);
     }
+  }
+
+  /*
+    FajitaPmicPonLib is a BASE library with its own copy of FajitaSpmiLib
+    (pm_comm_spmi_lite.c -> SpmiBus_*).  That copy needs spmiDrv.pSpmiInfo
+    before pm_comm_* can be used, and SpmiBus_ReadLong() dereferences it
+    unconditionally.  The bus itself is already up (FajitaSpmiDxe or the call
+    above), so a second SpmiBus_Init() is just a cache update here.
+  */
+  SpmiStatus   = SpmiBus_Init ();
+  PonSpmiReady = (SpmiStatus == SPMI_SUCCESS);
+  if (!PonSpmiReady) {
+    AsciiPrint ("FajitaPonReport: SpmiBus_Init for FajitaPmicPonLib returned %d, PON watchdog/reason dump skipped\n", SpmiStatus);
   }
 
   SpmiRead8 (SPMI_SLAVE_PM8998, QPNP_PON_PERPH_SUBTYPE, &Subtype);
@@ -345,6 +363,22 @@ FajitaPonReportDxeInitialize (
     AsciiPrint ("FajitaPonReport: after:  0x85A=0x%02x 0x85B=0x%02x\n", Ctl, Ctl2);
   }
 
+  /*
+    PON watchdog (bark S1 / bite S2 / reset type): re-applied once through
+    Qualcomm's pm_pon_wdog_cfg() with the values already programmed in the
+    PMIC (0x854/0x855/0x856); pm_pon_wdog_cfg() keeps the existing reset-enable
+    state, so this cannot arm a watchdog that was off.  A failure here is
+    reported but never blocks the boot or the report.
+  */
+  if (PonSpmiReady) {
+    Status = FajitaPmicPonWdogInit ();
+    if (EFI_ERROR (Status)) {
+      AsciiPrint ("FajitaPonReport: PON watchdog init failed (%r), continuing\n", Status);
+    } else {
+      AsciiPrint ("FajitaPonReport: PON watchdog re-applied via pm_pon_wdog_cfg()\n");
+    }
+  }
+
   Length = AsciiSPrint (
              Text,
              sizeof (Text),
@@ -381,6 +415,30 @@ FajitaPonReportDxeInitialize (
              ((TcsrBootMisc & TCSR_MINIDUMP_BIT) ? 1 : 0)
              );
 
+  /*
+    PON reason registers (read-only): pm_pon_get_all_pon_reasons() /
+    pm_pon_get_warm_reset_reason() / pm_pon_get_stage3_reset_reason() from the
+    vendored pm_pon.c.  Eight CRLF-terminated lines, appended to the report so
+    they also land in \fajita-pon.txt.
+  */
+  ReasonsLength = 0;
+  if (PonSpmiReady) {
+    ReasonsLength = FajitaPmicPonReasonsText (Reasons, sizeof (Reasons));
+  }
+
+  if (ReasonsLength != 0) {
+    if ((Length + ReasonsLength + 64) < sizeof (Text)) {
+      Length += AsciiSPrint (
+                  Text + Length,
+                  sizeof (Text) - Length,
+                  "\r\nPON reason registers (read-only, PM8998):\r\n%s",
+                  Reasons
+                  );
+    } else {
+      AsciiPrint ("FajitaPonReport: WARNING reason lines do not fit the report buffer\n");
+    }
+  }
+
   AsciiPrint ("\n");
   AsciiPrint ("FajitaPonReport: PM8998 subtype=0x%02x rev2=0x%02x 0x85A=0x%02x 0x85B=0x%02x\n",
               Subtype, Revision2, Ctl, Ctl2);
@@ -389,6 +447,21 @@ FajitaPonReportDxeInitialize (
   } else {
     AsciiPrint ("FajitaPonReport: WARNING PON 0x85A=0x%02x 0x85B=0x%02x, expected low nibble 0x04 and bit7 set\n",
                 Ctl, Ctl2);
+  }
+
+  /*
+    Same reason set through the library's own entry point (DEBUG() channel: a
+    BASE library has no AsciiPrint dependency), then on the screen; the copy in
+    Text above is what goes into \fajita-pon.txt.
+  */
+  if (PonSpmiReady) {
+    FajitaPmicPonDumpReasons ();
+  }
+
+  if (ReasonsLength != 0) {
+    AsciiPrint ("FajitaPonReport: PON reasons\r\n%s", Reasons);
+  } else {
+    AsciiPrint ("FajitaPonReport: PON reason dump unavailable\n");
   }
 
   Status = FindEspRoot (&Root);

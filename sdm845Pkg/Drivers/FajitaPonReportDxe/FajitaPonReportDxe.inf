@@ -26,6 +26,7 @@
   BaseLib
   BaseMemoryLib
   DebugLib
+  FajitaPmicPonLib
   FajitaRuntimeMarkLib
   FajitaSpmiLib
   IoLib

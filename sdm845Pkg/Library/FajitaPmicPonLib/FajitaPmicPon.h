@@ -47,4 +47,61 @@ FajitaPmicPonPowerOff (
   IN UINT32  Cfg
   );
 
+/**
+  Configure the PON PMIC watchdog (bark/bite) through Qualcomm's
+  pm_pon_wdog_cfg() (pm_pon_wdog.c).
+
+  No timer or reset-type value is invented here: the bark S1 timer, the bite
+  S2 timer and the reset type are read back from the PMIC (PON 0x854 / 0x855 /
+  0x856) -- i.e. whatever the vendor boot chain / PMIC POR already programmed
+  -- and re-applied through the vendor API, which also preserves the existing
+  reset-enable state (0x857 bit7) instead of forcing the watchdog on.
+
+  @retval EFI_SUCCESS         pm_pon_wdog_cfg() completed.
+  @retval EFI_UNSUPPORTED     The register reset type has no
+                              pm_pon_reset_cfg_type equivalent; nothing written.
+  @retval EFI_DEVICE_ERROR    SPMI transaction failed (registers or cfg).
+**/
+EFI_STATUS
+EFIAPI
+FajitaPmicPonWdogInit (
+  VOID
+  );
+
+/**
+  Format the PON reason set as CRLF-terminated ASCII lines:
+
+    POFF_REASON1 / POFF_REASON2 / S3_RESET_REASON / WARM_RESET_REASON /
+    ON_REASON
+
+  Reads them with Qualcomm's pm_pon_get_all_pon_reasons(),
+  pm_pon_get_warm_reset_reason() and pm_pon_get_stage3_reset_reason()
+  (pm_pon.c) -- read-only, no register writes.
+
+  @param[out] Buffer      Destination for the ASCII text (always NUL-terminated
+                          on success).
+  @param[in]  BufferSize  Size of Buffer in bytes.
+
+  @return Number of bytes written, not counting the terminating NUL; 0 if
+          Buffer is NULL / too small.
+**/
+UINTN
+EFIAPI
+FajitaPmicPonReasonsText (
+  OUT CHAR8  *Buffer,
+  IN  UINTN  BufferSize
+  );
+
+/**
+  Print the PON reason set (POFF_REASON1 / S3_RESET_REASON /
+  WARM_RESET_REASON / ON_REASON, one line each) with DEBUG().  This is the
+  library-side entry point; FajitaPonReportDxe calls FajitaPmicPonReasonsText()
+  as well, because that is what ends up on the screen and in \fajita-pon.txt.
+**/
+VOID
+EFIAPI
+FajitaPmicPonDumpReasons (
+  VOID
+  );
+
 #endif // FAJITA_PMIC_PON_H_
