@@ -40,6 +40,7 @@
   EmbeddedPkg/EmbeddedPkg.dec
   QcomPkg/QcomPkg.dec
   ArmPkg/ArmPkg.dec                    # for <Library/ArmLib.h> via UefiCfgLib.h
+  QcomPkg/SDM845Pkg/SDM845Pkg.dec      # for "smem_type.h" (smem.h)
 
 
 #[BuildOptions.AARCH64]
