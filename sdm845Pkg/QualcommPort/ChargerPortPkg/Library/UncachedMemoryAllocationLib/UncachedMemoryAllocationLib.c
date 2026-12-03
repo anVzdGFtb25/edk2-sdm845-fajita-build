@@ -308,22 +308,22 @@ UncachedAllocateAlignedZeroPool (
 VOID *
 EFIAPI
 UncachedAllocateCopyPool (
-  IN UINTN  AllocationSize,
-  IN VOID   *Buffer
+  IN UINTN       AllocationSize,
+  IN CONST VOID  *Buffer
   )
 {
-  return AllocPool (AllocationSize, 0, FALSE, TRUE, Buffer);
+  return AllocPool (AllocationSize, 0, FALSE, TRUE, (VOID *)Buffer);
 }
 
 VOID *
 EFIAPI
 UncachedAllocateAlignedCopyPool (
-  IN UINTN  AllocationSize,
-  IN VOID   *Buffer,
-  IN UINTN  Alignment
+  IN UINTN       AllocationSize,
+  IN CONST VOID  *Buffer,
+  IN UINTN       Alignment
   )
 {
-  return AllocPool (AllocationSize, Alignment, FALSE, TRUE, Buffer);
+  return AllocPool (AllocationSize, Alignment, FALSE, TRUE, (VOID *)Buffer);
 }
 
 VOID
@@ -353,6 +353,4 @@ UncachedSafeFreePool (
   if (Buffer != NULL) {
     FreeAllocedPages (Buffer);
   }
-
-  return NULL;
 }
