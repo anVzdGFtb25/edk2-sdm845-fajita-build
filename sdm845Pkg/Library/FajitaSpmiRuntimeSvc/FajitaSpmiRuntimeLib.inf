@@ -19,7 +19,7 @@
   MODULE_TYPE                    = DXE_RUNTIME_DRIVER
   VERSION_STRING                 = 1.0
   LIBRARY_CLASS                  = FajitaSpmiRuntimeLib
-  CONSTRUCTOR                    = SPMIRuntimeLibInitialize
+# qcom-nosvc: bisect patched21 crash -- constructor disabled on purpose
 
 [Sources]
   SPMIRuntime.c
