@@ -470,6 +470,27 @@ APRIORI DXE {
   INF QcomPkg/Drivers/ChargerExDxe/ChargerExDxe.inf
   INF QcomPkg/Drivers/QcomChargerDxe/QcomChargerDxeLA.inf
 
+  #
+  # Thermal (gEfiTsensProtocolGuid) and ADC (gEfiAdcProtocolGuid) providers for
+  # ChargerLib.  Qualcomm's own sources for these two need the whole DAL stack,
+  # so the factory AArch64 binaries are used instead, carved section-by-section
+  # out of the XBL inner FV together with their DXE_DEPEX:
+  #   TsensDxe  PUSH gEfiDalSysProtocolGuid END
+  #   AdcDxe    PUSH gEfiDalSysProtocolGuid PUSH gQcomSPMIProtocolGuid AND END
+  # Both providers (DALSys.efi, SPMI.efi) are already in this FV.
+  #
+  FILE DRIVER = F09AD92E-485C-9CDB-3E05-3385C38F94CC {
+    SECTION DXE_DEPEX = sdm845Pkg/QualcommPort/Binary/845/TsensDxe/TsensDxe.depex
+    SECTION PE32 = sdm845Pkg/QualcommPort/Binary/845/TsensDxe/TsensDxe.efi
+    SECTION UI = "TsensDxe"
+  }
+
+  FILE DRIVER = 5A5CB8CA-9382-4E0C-B383-77FB517CD9EB {
+    SECTION DXE_DEPEX = sdm845Pkg/QualcommPort/Binary/845/AdcDxe/AdcDxe.depex
+    SECTION PE32 = sdm845Pkg/QualcommPort/Binary/845/AdcDxe/AdcDxe.efi
+    SECTION UI = "AdcDxe"
+  }
+
   FILE DRIVER = 11faed4c-b21f-4d88-8e48-c4c28a1e50df {
     SECTION DXE_DEPEX = sdm845Pkg/Binary/845/UsbPwrCtrlDxe/UsbPwrCtrlDxe.depex
     SECTION PE32 = sdm845Pkg/Binary/845/UsbPwrCtrlDxe/UsbPwrCtrlDxe.efi

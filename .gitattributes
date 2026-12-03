@@ -9,3 +9,7 @@ sdm845Pkg/QualcommPort/QcomPkg/** -text
 # Payload carved out of the factory flash image.  Must stay byte-exact: the
 # .cfg/.PROVISION files are LF inside the image, and every BMP is verbatim.
 sdm845Pkg/QualcommPort/ChargerData/** binary
+
+# Factory binaries carved out of the XBL FV: never touch a byte.
+sdm845Pkg/QualcommPort/Binary/845/TsensDxe/* binary
+sdm845Pkg/QualcommPort/Binary/845/AdcDxe/* binary
