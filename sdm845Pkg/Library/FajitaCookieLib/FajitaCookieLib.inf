@@ -5,9 +5,10 @@
 #  Copyright (c) 2016-2017, Qualcomm Technologies Inc. All rights reserved.<BR>
 #  
 #  Fajita port: CookieLib.c is the unmodified Qualcomm source except for the
-#  UefiCfgLib -> uefiplat.cfg constants shim at the top of the file.  The
-#  Qualcomm TzRuntimeLib.h is replaced by sdm845Pkg's ArmSmcLib-based
-#  equivalent (sdm845Pkg/Include/Library/TzRuntimeLib.h).
+#  PcdEDLCookie* constants.  UefiCfgLib::GetConfigValue() is the shim in
+#  sdm845Pkg/Library/FajitaUefiCfgLib (values generated from
+#  uefiplat-fajita.cfg) and Qualcomm's TzRuntimeLib.h is replaced by sdm845Pkg's
+#  ArmSmcLib-based equivalent (sdm845Pkg/Include/Library/TzRuntimeLib.h).
 #  
 #==============================================================================
 #                              EDIT HISTORY
@@ -42,3 +43,4 @@
   BaseMemoryLib
   DebugLib
   IoLib
+  UefiCfgLib

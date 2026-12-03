@@ -1,0 +1,28 @@
+## @file
+#  FajitaUefiCfgLib - minimal UefiCfgLib replacement.
+#
+#  GetConfigValue() answers the keys the vendored Qualcomm code asks for with
+#  the values frozen into FajitaPlatformConfig.h (generated from
+#  uefiplat-fajita.cfg).  This is a shim, not Qualcomm code.
+#
+#  Copyright (c) 2026, OpenCode. All rights reserved.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+[Defines]
+  INF_VERSION                    = 0x00010007
+  BASE_NAME                      = FajitaUefiCfgLib
+  FILE_GUID                      = 9b5d3f21-6a48-4ecb-8d73-2f8c4e5b6a01
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = UefiCfgLib
+
+[Sources]
+  FajitaUefiCfgLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  sdm845Pkg/sdm845Pkg.dec
+
+[LibraryClasses]
+  BaseLib
+  DebugLib

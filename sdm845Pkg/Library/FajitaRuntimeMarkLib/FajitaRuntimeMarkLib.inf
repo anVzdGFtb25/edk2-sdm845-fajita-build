@@ -1,0 +1,33 @@
+## @file
+#  FajitaRuntimeMarkLib - keep the PS_HOLD page mapped after ExitBootServices.
+#
+#  The constructor marks PcdPsHoldAddress EFI_MEMORY_RUNTIME; it runs when
+#  ResetSystemRuntimeDxe (which links FajitaResetSystemLib -> this library) is
+#  loaded.  This replaces the same call that used to live in FajitaPonDxe.
+#
+#  Copyright (c) 2026, OpenCode. All rights reserved.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+[Defines]
+  INF_VERSION                    = 0x00010007
+  BASE_NAME                      = FajitaRuntimeMarkLib
+  FILE_GUID                      = ac6e4b32-7c59-4f0d-9e84-3a9d5f6c7b12
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = FajitaRuntimeMarkLib
+  CONSTRUCTOR                    = FajitaRuntimeMarkLibConstructor
+
+[Sources]
+  FajitaRuntimeMarkLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  sdm845Pkg/sdm845Pkg.dec
+
+[LibraryClasses]
+  DebugLib
+  DxeServicesTableLib
+  PcdLib
+
+[FixedPcd]
+  gsdm845PkgTokenSpaceGuid.PcdPsHoldAddress

@@ -81,6 +81,9 @@
   gSwitchSlotsAppFileGuid             = { 0xD5BC0FB1, 0xA833, 0x4607, { 0xB7, 0xB6, 0x5E, 0xF9, 0xD1, 0x0B, 0xEE, 0xB7 } }
 
 [PcdsFixedAtBuild.common]
+  # PSHOLD register (uefiplat-fajita.cfg [RegisterMap] "PSHOLD"; generated into
+  # Include/FajitaPlatformConfig.h as FAJITA_PSHOLD_ADDRESS)
+  gsdm845PkgTokenSpaceGuid.PcdPsHoldAddress|0x0C264000|UINT32|0x0000a900
   # Simple FrameBuffer
   gsdm845PkgTokenSpaceGuid.PcdMipiFrameBufferAddress|0x00400000|UINT32|0x0000a400
   gsdm845PkgTokenSpaceGuid.PcdMipiFrameBufferWidth|1080|UINT32|0x0000a401

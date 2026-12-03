@@ -43,6 +43,7 @@
 #include <Library/BaseMemoryLib.h>
 #include <Library/CookieLib.h>
 #include <Library/DebugLib.h>
+#include <Library/FajitaHwioShim.h>
 #include <Library/IoLib.h>
 #include <Library/ResetSystemLib.h>
 #include <Library/SDILib.h>
@@ -50,6 +51,8 @@
 #include "SpmiBus.h"
 #include "SpmiTypes.h"
 #include "FajitaPmicPon.h"
+
+#include <FajitaPlatformConfig.h>
 
 //
 // SCM
@@ -62,11 +65,6 @@
 #define SCM_IO_DEASSERT_PS_HOLD      0x2U
 
 #define SCM_ARGS_1  0x1U
-
-//
-// sdm845 / fajita addresses (arch/arm64/boot/dts/qcom/sdm845.dtsi)
-//
-#define PS_HOLD_BASE     0x0C264000U
 
 //
 // Runtime-safe busy wait (no boot services, no timer library).
@@ -145,6 +143,7 @@ FajitaPonReset (
 {
   EFI_STATUS   Status;
   Spmi_Result  SpmiStatus;
+  UINT8        *PSHold;
 
   SpmiStatus = SpmiBus_Init ();
   if (SpmiStatus == SPMI_SUCCESS) {
@@ -175,7 +174,10 @@ FajitaPonReset (
     );
 
   //
-  // deassert_ps_hold()
+  // deassert_ps_hold(): write the PSHOLD register.  Qualcomm gets the address
+  // from HWIOProtocol->MapRegion("+PSHOLD") in LibInitializeResetSystem();
+  // FajitaHwioShim answers the same call with PcdPsHoldAddress, which comes
+  // from uefiplat-fajita.cfg [RegisterMap] "PSHOLD".
   //
   ScmSipCall (
     SCM_SIP_FNID (SCM_SVC_PWR, SCM_IO_DEASSERT_PS_HOLD),
@@ -184,7 +186,13 @@ FajitaPonReset (
     SCM_ARGS_1
     );
 
-  MmioWrite32 (PS_HOLD_BASE, 0);
+  PSHold = NULL;
+  Status = FajitaHwioMapRegion ("+PSHOLD", &PSHold);
+  if (EFI_ERROR (Status) || (PSHold == NULL)) {
+    DEBUG ((DEBUG_ERROR, "FajitaReset: MapRegion(\"+PSHOLD\") = %r\n", Status));
+  } else {
+    MmioWrite32 ((UINTN)PSHold, 0 << FAJITA_PSHOLD_SHIFT);
+  }
 
   FajitaBusyWait (PSHOLD_WAIT_SPINS);
 

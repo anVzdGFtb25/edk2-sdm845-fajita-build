@@ -2,11 +2,15 @@
   FajitaPonReportDxe - read the PM8998 PON reset registers back and publish
   the result both on the console and as a text file on the ESP.
 
-  FajitaPonDxe programs PS_HOLD_RST_CTL with NORMAL_SHUTDOWN very early in DXE,
-  but it cannot print because the graphical console is not up yet.  This driver
-  only READS the registers and runs at BDS time (depex: SimpleTextOut + Simple
-  FileSystem), so the values are guaranteed to be visible on screen and to be
-  left behind in Z:\fajita-pon.txt as evidence.
+  This driver runs at BDS time (depex: SimpleTextOut + SimpleFileSystem), after
+  the SPMI bus is known to work.  It does three things:
+
+    - reads 0x805/0x801/0x85A/0x85B/0x810/0x818 and prints them
+    - if the PMIC does not already hold NORMAL_SHUTDOWN/RESET_EN, writes
+      Qualcomm's sequence once (FajitaPonDxe used to do this in early DXE, but
+      its writes were dropped before the arbiter was clocked)
+    - reads TCSR_BOOT_MISC_DETECT (the dload cookie) so the state of
+      ClearDLOADCookie() is visible in \fajita-pon.txt
 
   Copyright (c) 2026, OpenCode. All rights reserved.
   SPDX-License-Identifier: BSD-2-Clause-Patent
@@ -25,6 +29,9 @@
 
 #include <Protocol/SimpleFileSystem.h>
 
+#include <FajitaPlatformConfig.h>
+#include <Library/FajitaRuntimeMarkLib.h>
+
 #include "SpmiBus.h"
 #include "SpmiTypes.h"
 
@@ -42,10 +49,10 @@
 
 /*
   Shared IMEM area XBL uses to record why the last reset happened.
-  Base is IMEM (0x146BF000); 0xC1F8DB40 is the magic value stored at +0x00,
-  not an address (boot_shared_imem_cookie.h).
+  Base is IMEM (uefiplat-fajita.cfg SharedIMEMBaseAddr); 0xC1F8DB40 is the
+  magic value stored at +0x00, not an address (boot_shared_imem_cookie.h).
 */
-#define IMEM_SHARED_BASE            0x146BF000U
+#define IMEM_SHARED_BASE            FAJITA_SHARED_IMEM_BASE
 #define IMEM_SHARED_MAGIC           0xC1F8DB40U
 #define IMEM_OFF_MAGIC              0x00U   /* shared_imem_magic   */
 #define IMEM_OFF_VERSION            0x04U   /* shared_imem_version, expect 2 */
@@ -54,13 +61,13 @@
 #define IMEM_OFF_SBL1_ERROR         0x48U   /* != 0 = XBL took an error path */
 
 /*
-  TCSR_BOOT_MISC_DETECT: uefiplat.cfg DloadCookieAddr = 0x01FD3000.
+  TCSR_BOOT_MISC_DETECT: uefiplat-fajita.cfg DloadCookieAddr (0x01FD3000).
   bit4 = dload mode, bit5 = minidump/EDL collect.  ClearDLOADCookie() writes 0
   here at reset time, so this is the evidence that the cookie really got
   cleared (it used to be printed from ResetSystemLib with DEBUG(), which is
   compiled out in RELEASE and cannot print after ExitBootServices).
 */
-#define TCSR_BOOT_MISC_DETECT       0x01FD3000U
+#define TCSR_BOOT_MISC_DETECT       FAJITA_DLOAD_COOKIE_ADDR
 #define TCSR_DLOAD_MODE_BIT         0x10U
 #define TCSR_MINIDUMP_BIT           0x20U
 
@@ -270,14 +277,25 @@ FajitaPonReportDxeInitialize (
               ((TcsrBootMisc & TCSR_DLOAD_MODE_BIT) ? 1 : 0),
               ((TcsrBootMisc & TCSR_MINIDUMP_BIT) ? 1 : 0));
 
+  /*
+    The PS_HOLD page has to be EFI_MEMORY_RUNTIME before ExitBootServices(); the
+    library constructor in ResetSystemRuntimeDxe already did it, this call only
+    proves it (and is a no-op if so).
+  */
+  Status = FajitaMarkPSHoldRuntime ();
+  AsciiPrint ("FajitaPonReport: PS_HOLD EFI_MEMORY_RUNTIME mark = %r\n", Status);
+
   AsciiPrint ("FajitaPonReport: before: subtype=0x%02x rev2=0x%02x 0x85A=0x%02x 0x85B=0x%02x\n",
               Subtype, Revision2, Ctl, Ctl2);
 
   /*
-    FajitaPonDxe runs so early that the PMIC arbiter may not be clocked yet and
-    its writes can be dropped (observed: 0x85A=0x01, 0x85B=0x00 at BDS).  Here
-    at BDS the bus is proven working (the reads above succeeded), so re-apply
-    Qualcomm's unconditional sequence if the registers do not read back right.
+    FajitaPonDxe is gone; it used to run the PmicLib sequence in early DXE and
+    its writes could be dropped (observed 0x85A=0x01 0x85B=0x00 at BDS).  The
+    cold-boot PON configuration now happens here, at BDS, where the SPMI reads
+    above prove the bus works: re-apply Qualcomm's unconditional sequence
+    (0x85B=0x00 -> 0x85A=NORMAL_SHUTDOWN -> 0x85B=0x80) unless the PMIC already
+    holds it.  The reset path writes the type again right before dropping
+    PS_HOLD, so this is only the "PON is sane after a cold boot" step.
   */
   if (((Ctl & 0x0F) != 0x04) || ((Ctl2 & 0x80) != 0x80)) {
     AsciiPrint ("FajitaPonReport: PON not configured (0x85A=0x%02x 0x85B=0x%02x), writing Qualcomm sequence\n", Ctl, Ctl2);
@@ -297,11 +315,12 @@ FajitaPonReportDxeInitialize (
              "  PS_HOLD_RST_CTL2   (0x85B) = 0x%02x   (bit7 = RESET_EN)\r\n"
              "  PON_INT_RT_STS     (0x810) = 0x%02x   (bit6 = wdog bark, level)\r\n"
              "  PON_LATCHED_STS    (0x818) = 0x%02x   (bit6 = wdog bark, latched)\r\n"
-             "  IMEM 0x146BF000 magic=%08x ver=%u abnormal=%u reset_sts=%08x sbl1_err=%u\r\n"
+             "  IMEM 0x%08x magic=%08x ver=%u abnormal=%u reset_sts=%08x sbl1_err=%u\r\n"
              "  TCSR_BOOT_MISC     (0x01FD3000) = 0x%08x   (bit4 dload=%d, bit5 minidump=%d)\r\n"
              "\r\n"
-             "Interpretation: 0x85A=0x04 -> only the BDS config ran (Windows never"
-             " reached our ResetSystemLib); 0x85A=0x07 -> hard reset (Cold) ran;"
+             "Interpretation: 0x85A=0x04 -> the BDS writer in this driver set the"
+             " shutdown type and ResetSystemLib did not override it (cold boot or"
+             " Windows shutdown); 0x85A=0x07 -> hard reset (Cold) ran;"
              " 0x85A=0x01 -> warm reset ran or PMIC lost power (check IMEM magic:"
              " magic==0xC1F8DB40 means IMEM survived, i.e. real warm reset;"
              " magic invalid means real power cycle).\r\n",
@@ -311,6 +330,7 @@ FajitaPonReportDxeInitialize (
              Ctl2,
              IntRtSts,
              LatchedSts,
+             IMEM_SHARED_BASE,
              ImemMagic,
              ImemVersion,
              ImemAbnormal,
