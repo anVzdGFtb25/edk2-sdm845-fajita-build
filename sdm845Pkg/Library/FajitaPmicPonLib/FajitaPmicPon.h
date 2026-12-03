@@ -48,6 +48,27 @@ FajitaPmicPonPowerOff (
   );
 
 /**
+  Read the PS_HOLD reset configuration registers back (PM8998 PON 0x85A /
+  0x85B) through Qualcomm's SPMI byte-read helper.  Read-only: no register
+  write, no state change -- this is the value the reset evidence block wants
+  right before the PON type is reprogrammed.
+
+  FajitaSpmiLib must already be initialised (SpmiBus_Init()).
+
+  @param[out] Ctl   PON 0x85A (PS_HOLD_RESET_CTL, low nibble = reset type).
+  @param[out] Ctl2  PON 0x85B (PS_HOLD_RESET_CTL2, bit7 = RESET_EN).
+
+  @retval EFI_SUCCESS       Both registers were read.
+  @retval EFI_DEVICE_ERROR  An SPMI transaction failed (outputs untouched).
+**/
+EFI_STATUS
+EFIAPI
+FajitaPmicPonReadPsHoldCfg (
+  OUT UINT8  *Ctl,
+  OUT UINT8  *Ctl2
+  );
+
+/**
   Configure the PON PMIC watchdog (bark/bite) through Qualcomm's
   pm_pon_wdog_cfg() (pm_pon_wdog.c).
 

@@ -53,6 +53,8 @@
 #include "FajitaPmicPon.h"
 
 #include <FajitaPlatformConfig.h>
+#include <FajitaResetEvidence.h>
+#include <Library/FajitaRuntimeMarkLib.h>
 
 //
 // SCM
@@ -131,6 +133,101 @@ FajitaClearDloadModeAndSdi (
 }
 
 /**
+  Record "the reset is about to happen, and this is what it looked like" in
+  shared IMEM (0x146BF000 + 0x7F0, see FajitaResetEvidence.h).
+
+  This runs before anything touches the PMIC, so the values captured here are
+  the state the boot chain will find after the reset:
+  TCSR_BOOT_MISC_DETECT before ClearDLOADCookie(), and the PON reset type
+  before FajitaPmicPonPowerOff() overwrites it.
+
+  Both reads are read-only (MmioRead32 for TCSR, FajitaPmicPonReadPsHoldCfg ->
+  pm_comm_read_byte for PON 0x85A/0x85B); nothing in the shutdown/reset
+  sequence changes because of this function, and a failure here is only
+  recorded, never returned.
+
+  The write itself is gated on the IMEM page being EFI_MEMORY_RUNTIME: after
+  ExitBootServices an unmapped write faults, and a fault here would hang the
+  shutdown instead of performing it (FajitaRuntimeMarkLib marks the page in its
+  constructor, long before this runs).
+**/
+STATIC
+VOID
+FajitaRecordResetEvidence (
+  IN UINT32  ResetType
+  )
+{
+  EFI_STATUS   Status;
+  Spmi_Result  SpmiStatus;
+  UINT32       Tcsr = 0xFFFFFFFFU;
+  UINT32       PonCtl = 0xFFU;
+  UINT32       PonCtl2 = 0xFFU;
+  UINT32       BootSeq;
+  UINT8        Ctl = 0xFFU;
+  UINT8        Ctl2 = 0xFFU;
+
+  if (!FajitaIsImemRuntimeMarked ()) {
+    DEBUG ((
+      DEBUG_WARN,
+      "FajitaReset: IMEM 0x%08x not EFI_MEMORY_RUNTIME, reset evidence skipped\n",
+      FAJITA_RESET_EVIDENCE_ADDRESS
+      ));
+    return;
+  }
+
+  //
+  // TCSR_BOOT_MISC_DETECT: the dload/minidump cookie as the last boot left it.
+  //
+  if (FajitaIsTcsrRuntimeMarked ()) {
+    Tcsr = MmioRead32 (FAJITA_DLOAD_COOKIE_ADDR);
+  }
+
+  //
+  // PON 0x85A/0x85B before the reset type is programmed.  SpmiBus_Init() is
+  // the same cache/clock setup FajitaPonReset() does for the write below; if
+  // it fails the block keeps 0xFF ("not read").
+  //
+  SpmiStatus = SpmiBus_Init ();
+  if (SpmiStatus == SPMI_SUCCESS) {
+    Status = FajitaPmicPonReadPsHoldCfg (&Ctl, &Ctl2);
+    if (!EFI_ERROR (Status)) {
+      PonCtl  = Ctl;
+      PonCtl2 = Ctl2;
+    }
+  }
+
+  //
+  // boot_seq is owned by FajitaPonReportDxe (it +1's it on every boot); the
+  // reset path only preserves it.
+  //
+  BootSeq = MmioRead32 (FAJITA_RESET_EVIDENCE_ADDRESS + FAJITA_RESET_EVIDENCE_OFF_BOOT_SEQ);
+
+  MmioWrite32 (FAJITA_RESET_EVIDENCE_ADDRESS + FAJITA_RESET_EVIDENCE_OFF_VERSION, FAJITA_RESET_EVIDENCE_VERSION);
+  MmioWrite32 (FAJITA_RESET_EVIDENCE_ADDRESS + FAJITA_RESET_EVIDENCE_OFF_RESET_TYPE, ResetType);
+  MmioWrite32 (FAJITA_RESET_EVIDENCE_ADDRESS + FAJITA_RESET_EVIDENCE_OFF_TCSR, Tcsr);
+  MmioWrite32 (FAJITA_RESET_EVIDENCE_ADDRESS + FAJITA_RESET_EVIDENCE_OFF_PON_CTL, PonCtl);
+  MmioWrite32 (FAJITA_RESET_EVIDENCE_ADDRESS + FAJITA_RESET_EVIDENCE_OFF_PON_CTL2, PonCtl2);
+  MmioWrite32 (FAJITA_RESET_EVIDENCE_ADDRESS + FAJITA_RESET_EVIDENCE_OFF_BOOT_SEQ, BootSeq);
+  MmioWrite32 (FAJITA_RESET_EVIDENCE_ADDRESS + FAJITA_RESET_EVIDENCE_OFF_MAGIC_INV, ~(UINT32)FAJITA_RESET_EVIDENCE_MAGIC);
+  //
+  // Magic last: a block interrupted half way through is not a valid block.
+  //
+  MmioWrite32 (FAJITA_RESET_EVIDENCE_ADDRESS + FAJITA_RESET_EVIDENCE_OFF_MAGIC, FAJITA_RESET_EVIDENCE_MAGIC);
+
+  DEBUG ((
+    DEBUG_ERROR,
+    "FajitaReset: evidence @0x%08x type=%u(%a) TCSR=0x%08x 0x85A=0x%02x 0x85B=0x%02x boot_seq=%u\n",
+    FAJITA_RESET_EVIDENCE_ADDRESS,
+    ResetType,
+    FajitaResetTypeName (ResetType),
+    Tcsr,
+    PonCtl,
+    PonCtl2,
+    BootSeq
+    ));
+}
+
+/**
   The shared tail of Qualcomm's LibResetSystem(): program the PON reset type,
   then drop PS_HOLD.  The PMIC performs the reset/power-off immediately, so
   nothing after this should be reached.
@@ -205,6 +302,7 @@ ResetShutdown (
   VOID
   )
 {
+  FajitaRecordResetEvidence (FAJITA_RESET_TYPE_SHUTDOWN);
   FajitaPonReset (PM_PON_RESET_CFG_NORMAL_SHUTDOWN);
   CpuDeadLoop ();
 }
@@ -215,6 +313,7 @@ ResetCold (
   VOID
   )
 {
+  FajitaRecordResetEvidence (FAJITA_RESET_TYPE_COLD);
   FajitaPonReset (PM_PON_RESET_CFG_HARD_RESET);
   CpuDeadLoop ();
 }
@@ -232,6 +331,7 @@ ResetWarm (
   // 0x07 = hard reset).  EDL is only requested by the PlatformSpecific("EDL")
   // path that writes the TCSR cookie, which we do not implement.
   //
+  FajitaRecordResetEvidence (FAJITA_RESET_TYPE_WARM);
   FajitaPonReset (PM_PON_RESET_CFG_WARM_RESET);
   CpuDeadLoop ();
 }
@@ -243,6 +343,7 @@ ResetPlatformSpecific (
   IN VOID   *ResetData OPTIONAL
   )
 {
+  FajitaRecordResetEvidence (FAJITA_RESET_TYPE_PLATFORM_SPECIFIC);
   FajitaPonReset (PM_PON_RESET_CFG_HARD_RESET);
   CpuDeadLoop ();
 }

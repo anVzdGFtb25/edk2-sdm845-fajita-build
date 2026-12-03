@@ -40,5 +40,8 @@
   gEfiSimpleFileSystemProtocolGuid
   gQcomSpmiProtocolGuid
 
+[Guids]
+  gEfiFileSystemInfoGuid
+
 [Depex]
   gEfiSimpleTextOutProtocolGuid AND gEfiSimpleFileSystemProtocolGuid

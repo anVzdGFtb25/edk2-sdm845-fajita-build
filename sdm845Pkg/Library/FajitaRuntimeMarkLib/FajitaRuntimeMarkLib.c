@@ -1,6 +1,11 @@
 /** @file FajitaRuntimeMarkLib.c
 
-  Mark the PS_HOLD register page EFI_MEMORY_RUNTIME before ExitBootServices().
+  Mark the pages the reset path writes EFI_MEMORY_RUNTIME before
+  ExitBootServices():
+
+    PS_HOLD    (PcdPsHoldAddress, 0x0C264000)  - dropped to reset/shut down
+    shared IMEM (0x146BF000)                   - last-reset evidence block
+    TCSR       (0x01FD3000)                    - dload cookie, read back
 
   Moved out of FajitaPonDxe (deleted) so the marking no longer depends on that
   driver being present and dispatched: the constructor below runs when
@@ -18,25 +23,34 @@
 #include <Library/PcdLib.h>
 
 #include <FajitaPlatformConfig.h>
+#include <FajitaResetEvidence.h>
 #include <Library/FajitaRuntimeMarkLib.h>
 
 STATIC BOOLEAN  mPSHoldPageIsRuntime = FALSE;
+STATIC BOOLEAN  mImemPageIsRuntime   = FALSE;
+STATIC BOOLEAN  mTcsrPageIsRuntime   = FALSE;
 
+/**
+  One page of MMIO: descriptor lookup + EFI_MEMORY_RUNTIME.  The address must
+  already be in the GCD map (DeviceMemoryMap.h adds these regions in PEI), so
+  a failure here means "do not touch this page at runtime", not "retry".
+
+  @param[in]     Base   Page-aligned physical address.
+  @param[in,out] Marked Library-private "already done" flag.
+**/
+STATIC
 EFI_STATUS
-EFIAPI
-FajitaMarkPSHoldRuntime (
-  VOID
+FajitaMarkPageRuntime (
+  IN     UINTN    Base,
+  IN OUT BOOLEAN  *Marked
   )
 {
   EFI_STATUS                       Status;
   EFI_GCD_MEMORY_SPACE_DESCRIPTOR  Descriptor;
-  UINTN                            Base;
 
-  if (mPSHoldPageIsRuntime) {
+  if (*Marked) {
     return EFI_SUCCESS;
   }
-
-  Base = (UINTN)FixedPcdGet32 (PcdPsHoldAddress);
 
   Status = gDS->GetMemorySpaceDescriptor (Base, &Descriptor);
   if (EFI_ERROR (Status)) {
@@ -54,13 +68,58 @@ FajitaMarkPSHoldRuntime (
     return Status;
   }
 
-  mPSHoldPageIsRuntime = TRUE;
-  DEBUG ((DEBUG_INFO, "FajitaRuntimeMark: PS_HOLD 0x%lx is EFI_MEMORY_RUNTIME\n", Base));
+  *Marked = TRUE;
+  DEBUG ((DEBUG_INFO, "FajitaRuntimeMark: 0x%lx is EFI_MEMORY_RUNTIME\n", Base));
   return EFI_SUCCESS;
 }
 
+EFI_STATUS
+EFIAPI
+FajitaMarkPSHoldRuntime (
+  VOID
+  )
+{
+  return FajitaMarkPageRuntime ((UINTN)FixedPcdGet32 (PcdPsHoldAddress), &mPSHoldPageIsRuntime);
+}
+
+EFI_STATUS
+EFIAPI
+FajitaMarkImemRuntime (
+  VOID
+  )
+{
+  return FajitaMarkPageRuntime ((UINTN)(FAJITA_SHARED_IMEM_BASE & ~0xFFFU), &mImemPageIsRuntime);
+}
+
+EFI_STATUS
+EFIAPI
+FajitaMarkTcsrRuntime (
+  VOID
+  )
+{
+  return FajitaMarkPageRuntime ((UINTN)(FAJITA_DLOAD_COOKIE_ADDR & ~0xFFFU), &mTcsrPageIsRuntime);
+}
+
+BOOLEAN
+EFIAPI
+FajitaIsImemRuntimeMarked (
+  VOID
+  )
+{
+  return mImemPageIsRuntime;
+}
+
+BOOLEAN
+EFIAPI
+FajitaIsTcsrRuntimeMarked (
+  VOID
+  )
+{
+  return mTcsrPageIsRuntime;
+}
+
 /**
-  Library constructor: mark the page as soon as the owning runtime driver loads.
+  Library constructor: mark the pages as soon as the owning runtime driver loads.
   (BASE libraries get the no-argument constructor form in AutoGen.)
 **/
 EFI_STATUS
@@ -74,5 +133,7 @@ FajitaRuntimeMarkLibConstructor (
   // if it cannot resolve the address.
   //
   FajitaMarkPSHoldRuntime ();
+  FajitaMarkImemRuntime ();
+  FajitaMarkTcsrRuntime ();
   return EFI_SUCCESS;
 }

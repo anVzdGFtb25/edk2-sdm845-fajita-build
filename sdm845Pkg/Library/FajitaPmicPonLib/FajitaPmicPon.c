@@ -170,6 +170,49 @@ FajitaPmicPonPowerOff (
   return EFI_SUCCESS;
 }
 
+/**
+  Read PS_HOLD reset configuration (PON 0x85A / 0x85B) back, read-only.
+**/
+EFI_STATUS
+EFIAPI
+FajitaPmicPonReadPsHoldCfg (
+  OUT UINT8  *Ctl,
+  OUT UINT8  *Ctl2
+  )
+{
+  pm_err_flag_type  Err;
+  UINT8             CtlVal  = 0;
+  UINT8             Ctl2Val = 0;
+
+  if ((Ctl == NULL) || (Ctl2 == NULL)) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  Err = pm_comm_read_byte (
+          FAJITA_PON_SLAVE_ID,
+          PMIO_PON_PS_HOLD_RESET_CTL_ADDR,
+          &CtlVal,
+          0
+          );
+  if (Err == PM_ERR_FLAG_SUCCESS) {
+    Err = pm_comm_read_byte (
+            FAJITA_PON_SLAVE_ID,
+            PMIO_PON_PS_HOLD_RESET_CTL2_ADDR,
+            &Ctl2Val,
+            0
+            );
+  }
+
+  if (Err != PM_ERR_FLAG_SUCCESS) {
+    DEBUG ((DEBUG_ERROR, "FajitaPmicPon: ps_hold cfg read failed (%d)\n", Err));
+    return EFI_DEVICE_ERROR;
+  }
+
+  *Ctl  = CtlVal;
+  *Ctl2 = Ctl2Val;
+  return EFI_SUCCESS;
+}
+
 /*
   PMIC watchdog reset type as stored in PON 0x856 (PMIO_PON_PMIC_WD_RESET_S2_CTL,
   RESET_TYPE field) -> pm_pon_reset_cfg_type.  This is the exact inverse of the
