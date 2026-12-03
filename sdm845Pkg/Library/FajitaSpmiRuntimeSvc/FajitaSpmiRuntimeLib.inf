@@ -1,6 +1,7 @@
 ## @file
 #  Qualcomm SPMIRuntimeLib (boot_images/QcomPkg/Library/SPMIRuntimeLib),
-#  unmodified apart from the Timetick_RunTimeInit() stand-in.
+#  unmodified.  Timetick_RunTimeInit() now comes from the vendored
+#  FajitaTimetickRuntimeLib.
 #
 #  This is the piece that makes SPMI usable after ExitBootServices(): the
 #  library constructor marks the PMIC arbiter window EFI_MEMORY_RUNTIME and
@@ -22,7 +23,6 @@
 
 [Sources]
   SPMIRuntime.c
-  TimetickRunTime.c
 
 [Packages]
   MdePkg/MdePkg.dec
@@ -34,6 +34,7 @@
   DebugLib
   DxeServicesTableLib
   FajitaSpmiLib
+  FajitaTimetickRuntimeLib
   IoLib
   UefiBootServicesTableLib
   UefiRuntimeLib

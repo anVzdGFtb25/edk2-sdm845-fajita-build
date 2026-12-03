@@ -23,6 +23,7 @@
 #include "SpmiTypes.h"
 #include "SpmiBusCfg.h"
 #include "PmicArb.h"
+#include "TimetickUEFI.h"
 
 /* PMIC arbiter window as described by the fajita DTS: */
 /*   qcom,spmi@c440000  core   0xc440000 size 0x1100    */
@@ -168,7 +169,29 @@ SpmiOs_GetTimeTick (
   VOID
   )
 {
-  return (uint64)GetPerformanceCounter ();
+  static BOOLEAN        TimetickInitialized = FALSE;
+  Timetick_time_64Type  Ticks;
+
+  //
+  // Qualcomm's SpmiOs_GetTimeTick() is a thin wrapper around the platform
+  // timer.  Modules that never call Timetick_RunTimeInit() (e.g. FajitaPonDxe)
+  // still need QTimerBase programmed, so do the one-time Timetick_Init() here.
+  // In the SPMI runtime driver Timetick_RunTimeInit() has already run, and
+  // Timetick_Init() becomes a no-op once QTimerBaseRunTime is set.
+  //
+  if (!TimetickInitialized) {
+    if (Timetick_Init () != EFI_SUCCESS) {
+      return (uint64)GetPerformanceCounter ();
+    }
+
+    TimetickInitialized = TRUE;
+  }
+
+  if (Timetick_GetCount (TIMETICK_QTIMER, &Ticks) != EFI_SUCCESS) {
+    return (uint64)GetPerformanceCounter ();
+  }
+
+  return (uint64)Ticks;
 }
 
 Spmi_Result
