@@ -179,43 +179,50 @@ FajitaClearDloadModeAndSdi (
   )
 {
   UINT64  Status;
+  UINT32  TcsrValue;
+
+  TcsrValue = MmioRead32 (TCSR_BOOT_MISC);
+  DEBUG ((DEBUG_ERROR, "FajitaReset: TCSR_BOOT_MISC (0x%08x) = 0x%08x\n", TCSR_BOOT_MISC, TcsrValue));
 
   //
-  // msm-poweroff.c set_dload_mode(0): the IMEM cookie is cleared with a plain
-  // write first, then the SCM call is issued.  Qualcomm checks both, so the
-  // memory write must not depend on the SCM call succeeding.
+  // QcomPkg CookieLib.c ClearDLOADCookie(): a single TZ_IO_ACCESS_WRITE of 0
+  // to DloadCookieAddr (uefiplat.cfg: 0x01FD3000, i.e. TCSR_BOOT_MISC_DETECT).
+  // Qualcomm deliberately does NOT touch the shared IMEM cookie here, so the
+  // IMEM page is left alone.
   //
-  MmioWrite32 (IMEM_BASE, 0);
-  MmioWrite32 (IMEM_BASE + 4, 0);
-
   Status = ScmSipCall (
              SCM_SIP_FNID (SCM_SVC_IO, SCM_IO_WRITE),
-             IMEM_BASE,
+             TCSR_BOOT_MISC,
              0,
              SCM_ARGS_2
              );
   if (Status != 0) {
-    DEBUG ((DEBUG_ERROR, "FajitaReset: SCM IO write failed (0x%lx)\n", Status));
+    DEBUG ((DEBUG_ERROR, "FajitaReset: ClearDLOADCookie TZ write failed (0x%lx)\n", Status));
   }
 
+  //
+  // Plain MMIO fallback on the same register (the 2021 ResetRuntimeDxe does the
+  // TxFastcall only, but writing 0 is idempotent and removes any dependency on
+  // TZ_IO_ACCESS_WRITE being available).
+  //
   MmioWrite32 (TCSR_BOOT_MISC, 0);
 
+  //
+  // QcomPkg SDILib.c SDIDisable(): TZ_CONFIG_HW_FOR_RAM_DUMP with
+  // disable_wd_dbg = 1, boot_partition_sel = 0.
+  //
   Status = ScmSipCall (
-             SCM_SIP_FNID (SCM_SVC_BOOT, SCM_DLOAD_CMD),
-             0,
+             SCM_SIP_FNID (SCM_SVC_BOOT, SCM_WDOG_DEBUG_BOOT_PART),
+             1,
              0,
              SCM_ARGS_2
              );
   if (Status != 0) {
-    DEBUG ((DEBUG_ERROR, "FajitaReset: SCM dload cmd failed (0x%lx)\n", Status));
+    DEBUG ((DEBUG_ERROR, "FajitaReset: SDIDisable failed (0x%lx)\n", Status));
   }
 
-  ScmSipCall (
-    SCM_SIP_FNID (SCM_SVC_BOOT, SCM_WDOG_DEBUG_BOOT_PART),
-    1,
-    0,
-    SCM_ARGS_2
-    );
+  TcsrValue = MmioRead32 (TCSR_BOOT_MISC);
+  DEBUG ((DEBUG_ERROR, "FajitaReset: TCSR_BOOT_MISC after clear = 0x%08x\n", TcsrValue));
 }
 
 /**
