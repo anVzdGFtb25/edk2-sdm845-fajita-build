@@ -32,6 +32,7 @@
   MdePkg/MdePkg.dec
   EmbeddedPkg/EmbeddedPkg.dec
   QcomPkg/QcomPkg.dec
+  ChargerPortPkg/ChargerPortPkg.dec   # -I <QcomPkg root> and compat headers
 
 [LibraryClasses]
   BaseMemoryLib

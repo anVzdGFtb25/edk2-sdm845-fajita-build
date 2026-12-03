@@ -19,24 +19,18 @@
   #
   GCC:*_*_AARCH64_CC_FLAGS = -Wno-pointer-to-int-cast -Wno-int-to-pointer-cast -Wno-unused-but-set-variable -Wno-unused-function -Wno-unused-value -Wno-unused-parameter -Wno-unused-const-variable -Wno-misleading-indentation -Wno-implicit-fallthrough -Wno-implicit-function-declaration -Wno-stringop-overflow -Wno-stringop-truncation -Wno-address -Wno-array-bounds -Wno-format -Wno-maybe-uninitialized -Wno-parentheses -Wno-sign-compare -Wno-cast-function-type -Wno-missing-braces -Wno-builtin-declaration-mismatch -Wno-restrict -Wno-shift-count-overflow
 
-[Packages]
-  #
-  # ChargerPortPkg is listed at platform level so that *every* module gets
-  #   -I sdm845Pkg/QualcommPort/ChargerPortPkg/Include   (compat headers)
-  #   -I sdm845Pkg/QualcommPort/QcomPkg                  (boot_images <Include/...>)
-  # without editing the vendored .infs for it.
-  #
-  ChargerPortPkg/ChargerPortPkg.dec
-  #
-  # PORT NOTE: Qualcomm's buildex.py gives every module the include tree of
-  # every declared package; vanilla EDK2 only merges the *module's* [Packages]
-  # (plus these platform ones).  The two packages the charger needs beyond its
-  # own list -- ArmPkg (for QcomPkg/Include/Library/UefiCfgLib.h ->
-  # <Library/ArmLib.h>, consumed by QcomChargerDxeLA) and SDM845Pkg (for
-  # SmemTargetLib's "msmhwiobase.h") -- are added to those two .infs instead of
-  # here, because a platform-level entry perturbs PCD resolution for unrelated
-  # PEI modules.
-  #
+#
+# PORT NOTE: no [Packages] section here.  Qualcomm's buildex.py gives every
+# module the include tree of every declared package, but vanilla EDK2 only
+# merges the *module's* [Packages]; a platform-level entry perturbs PCD
+# resolution for unrelated PEI modules (MemoryInitPeiLib stopped seeing
+# PcdSystemMemoryBase as fixed-at-build).  The few vendored .infs that really
+# need extra include roots name them directly instead:
+#   ChargerExDxe.inf / QcomLib.inf / GuidedFvLib.inf / FuseControlLib.inf
+#       -> ChargerPortPkg/ChargerPortPkg.dec  (<Include/...> and the compat headers)
+#   QcomChargerDxeLA.inf                    -> ArmPkg/ArmPkg.dec
+#   SmemTargetLib.inf / SmemLibXBLCore.inf  -> QcomPkg/SDM845Pkg/SDM845Pkg.dec
+#
 
 [LibraryClasses.common]
   #

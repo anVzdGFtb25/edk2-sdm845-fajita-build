@@ -84,6 +84,7 @@
   MdePkg/MdePkg.dec
   MdeModulePkg/MdeModulePkg.dec  
   QcomPkg/QcomPkg.dec
+  ChargerPortPkg/ChargerPortPkg.dec   # -I <QcomPkg root> and compat headers
   EmbeddedPkg/EmbeddedPkg.dec
 
 [LibraryClasses]
