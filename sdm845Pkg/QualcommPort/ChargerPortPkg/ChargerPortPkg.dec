@@ -39,3 +39,11 @@
 [Includes.common]
   Include
   ../QcomPkg
+
+#
+# Library classes with no framework definition; instances live in this package
+# and are linked as NULL| into the charger modules only.
+#
+[LibraryClasses]
+  UefiCfgExtLib
+  SerialPortExtLib

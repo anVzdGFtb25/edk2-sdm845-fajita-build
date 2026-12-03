@@ -1,0 +1,27 @@
+#/** @file UefiCfgExtLib.inf
+#
+#  Extra UefiCfgLib entry points needed by QcomLib.  Linked as NULL| into the
+#  charger modules only.  See UefiCfgExtLib.c.
+#
+#  Copyright (c) 2026, OpenCode. All rights reserved.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+#**/
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = UefiCfgExtLib
+  FILE_GUID                      = 3B7E1C55-9A04-42D8-8C16-70B2F4D9E5A3
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = UefiCfgExtLib
+
+[Sources]
+  UefiCfgExtLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  QcomPkg/QcomPkg.dec
+
+[LibraryClasses]
+  DebugLib

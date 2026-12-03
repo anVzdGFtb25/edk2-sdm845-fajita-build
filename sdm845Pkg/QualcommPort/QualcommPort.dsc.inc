@@ -21,6 +21,16 @@
   # [Packages] entry, exactly as in boot_images.
   #
   ChargerPortPkg/ChargerPortPkg.dec
+  #
+  # PORT NOTE: Qualcomm's buildex.py gives every module the include tree of
+  # every declared package; vanilla EDK2 only merges the *module's* [Packages]
+  # (plus these platform ones).  QcomChargerDxeLA.inf does not list ArmPkg, yet
+  # QcomPkg/Include/Library/UefiCfgLib.h includes <Library/ArmLib.h>, and
+  # SmemTargetLib includes "msmhwiobase.h" from SDM845Pkg/Include.  Listing the
+  # packages here restores the buildex behaviour without touching any .inf.
+  #
+  ArmPkg/ArmPkg.dec
+  QcomPkg/SDM845Pkg/SDM845Pkg.dec
 
 [LibraryClasses.common]
   #
@@ -54,6 +64,13 @@
   #
 
   UncachedMemoryAllocationLib|ChargerPortPkg/Library/UncachedMemoryAllocationLib/UncachedMemoryAllocationLib.inf
+  #
+  # PORT NOTE: QcomUtilsLib wants EfiFileLib.  edk2 deleted the instance (with
+  # the Ebl/IntelFrameworkPkg stack) long after the Qualcomm sources were
+  # written; ChargerPortPkg/Library/EfiFileLib re-implements the file-system
+  # half of the contract.  See EfiFileLib.c.
+  #
+  EfiFileLib|ChargerPortPkg/Library/EfiFileLib/EfiFileLib.inf
 
 [PcdsFixedAtBuild.common]
   #
@@ -75,13 +92,21 @@
   # Charger extended driver (produces gChargerExProtocolGuid).
   # Depex is TRUE; it only LocateProtocol()s at runtime.
   #
-  QcomPkg/Drivers/ChargerExDxe/ChargerExDxe.inf
+  QcomPkg/Drivers/ChargerExDxe/ChargerExDxe.inf {
+    <LibraryClasses>
+      NULL|ChargerPortPkg/Library/UefiCfgExtLib/UefiCfgExtLib.inf
+      NULL|ChargerPortPkg/Library/SerialPortExtLib/SerialPortExtLib.inf
+  }
 
   #
   # Charger driver, LA variant (produces gQcomChargerProtocolGuid).
   # FILE_GUID matches the factory QcomChargerDxeLA image.
   #
-  QcomPkg/Drivers/QcomChargerDxe/QcomChargerDxeLA.inf
+  QcomPkg/Drivers/QcomChargerDxe/QcomChargerDxeLA.inf {
+    <LibraryClasses>
+      NULL|ChargerPortPkg/Library/UefiCfgExtLib/UefiCfgExtLib.inf
+      NULL|ChargerPortPkg/Library/SerialPortExtLib/SerialPortExtLib.inf
+  }
 
   #
   # LimitsDxe: no source in boot_images, shipped as the AArch64 binary that
