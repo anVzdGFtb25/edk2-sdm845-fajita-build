@@ -71,6 +71,14 @@
   # half of the contract.  See EfiFileLib.c.
   #
   EfiFileLib|ChargerPortPkg/Library/EfiFileLib/EfiFileLib.inf
+  #
+  # The Qualcomm sources use the POSIX string/stdio API (ChargerLibCommon.c has
+  # #include <string.h>).  boot_images answers that with its own musl snapshot,
+  # which also populates QcomPkg.dec's [Includes] (musl/include, musl/arch/
+  # aarch64).  Map the class and force it into the charger images with NULL|
+  # below, exactly like NapaliShared.dsc.inc:67-68 does for the whole platform.
+  #
+  MuslLib|QcomPkg/Library/MuslLib/MuslLib.inf
 
 [PcdsFixedAtBuild.common]
   #
@@ -94,6 +102,7 @@
   #
   QcomPkg/Drivers/ChargerExDxe/ChargerExDxe.inf {
     <LibraryClasses>
+      NULL|QcomPkg/Library/MuslLib/MuslLib.inf
       NULL|ChargerPortPkg/Library/UefiCfgExtLib/UefiCfgExtLib.inf
       NULL|ChargerPortPkg/Library/SerialPortExtLib/SerialPortExtLib.inf
   }
@@ -104,6 +113,7 @@
   #
   QcomPkg/Drivers/QcomChargerDxe/QcomChargerDxeLA.inf {
     <LibraryClasses>
+      NULL|QcomPkg/Library/MuslLib/MuslLib.inf
       NULL|ChargerPortPkg/Library/UefiCfgExtLib/UefiCfgExtLib.inf
       NULL|ChargerPortPkg/Library/SerialPortExtLib/SerialPortExtLib.inf
   }
