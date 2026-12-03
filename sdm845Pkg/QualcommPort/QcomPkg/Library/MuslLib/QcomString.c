@@ -56,12 +56,11 @@ size_t wstrlcpy(CHAR16 * dst,
                 size_t size)
 {
   /* StrnCpy is natively uses 2 byte characters (I.E. wchar) */
-  if (StrnCpy(dst,
-              src,
-              size) != dst)
-  {
-    /* An error occured if return value from strncpy does not match dst */
-  }
+  /* edk2's StrnCpy() returns VOID (Qualcomm's fork returned the destination),
+     so the "returned value must equal dst" sanity check has been dropped. */
+  StrnCpy(dst,
+          src,
+          size);
 
   /* Return the characters copied and not the null padding */
   return StrLen(dst);
