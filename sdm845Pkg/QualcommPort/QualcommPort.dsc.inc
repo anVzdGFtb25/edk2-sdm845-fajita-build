@@ -80,20 +80,14 @@
   #
   MuslLib|QcomPkg/Library/MuslLib/MuslLib.inf
 
-[PcdsFixedAtBuild.common]
-  #
-  # SMEM window, taken verbatim from
-  # SDM845Pkg/Devices/OnePlus/enchilada/Core.dsc:115-119 (same SoC, same value
-  # QcomPkg/SDM845Pkg/Common/Common.dsc.inc:149 uses).
-  #
-  gQcomTokenSpaceGuid.PcdSmemBaseAddress|0x86000000
-  gQcomTokenSpaceGuid.PcdSmemSize|0x00200000
-  gQcomTokenSpaceGuid.PcdSmemInformation|0x00000005
-
-  #
-  # Charger task / charger app gating, as in NapaliShared.dsc.inc:677.
-  #
-  gQcomTokenSpaceGuid.PcdChargerTaskSupported|FALSE
+#
+# PORT NOTE: the SMEM window and the charger-task flag are set in the
+# [Components] entries below (<PcdsFixedAtBuild>), not here.  A platform-wide
+# `[PcdsFixedAtBuild.common]` section in this include makes unrelated PEI
+# modules lose their fixed PCDs (MemoryInitPeiLib stops seeing
+# PcdSystemMemoryBase as fixed-at-build) -- master builds those modules fine, so
+# the section is kept empty on purpose.
+#
 
 [Components.common]
   #
@@ -106,6 +100,18 @@
       NULL|ChargerPortPkg/Library/BaseLibCompat/BaseLibCompat.inf
       NULL|ChargerPortPkg/Library/UefiCfgExtLib/UefiCfgExtLib.inf
       NULL|ChargerPortPkg/Library/SerialPortExtLib/SerialPortExtLib.inf
+    <PcdsFixedAtBuild>
+      #
+      # SMEM window, verbatim from
+      # SDM845Pkg/Devices/OnePlus/enchilada/Core.dsc:115-119 (same SoC).
+      #
+      gQcomTokenSpaceGuid.PcdSmemBaseAddress|0x86000000
+      gQcomTokenSpaceGuid.PcdSmemSize|0x00200000
+      gQcomTokenSpaceGuid.PcdSmemInformation|0x00000005
+      #
+      # Charger app gating, as in NapaliShared.dsc.inc:677.
+      #
+      gQcomTokenSpaceGuid.PcdChargerTaskSupported|FALSE
   }
 
   #
