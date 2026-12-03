@@ -38,5 +38,8 @@
 [Protocols]
   gEfiSimpleFileSystemProtocolGuid
 
+[Guids]
+  gEfiFileSystemInfoGuid
+
 [Depex]
   gEfiSimpleTextOutProtocolGuid AND gEfiSimpleFileSystemProtocolGuid
