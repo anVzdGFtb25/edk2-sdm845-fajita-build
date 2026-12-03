@@ -77,4 +77,4 @@
 # by sdm845Pkg/Library/FajitaPmicPonLib).
 #
 [BuildOptions]
-  GCC:*_*_AARCH64_CC_FLAGS = -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -Wno-pointer-sign -Wno-pointer-to-int-cast -Wno-int-to-pointer-cast -Wno-implicit-fallthrough -Wno-sign-compare -Wno-maybe-uninitialized -Wno-uninitialized -Wno-misleading-indentation -Wno-type-limits -Wno-enum-compare -Wno-discarded-qualifiers -Wno-missing-braces -Wno-address -Wno-array-bounds -Wno-format -Wno-builtin-declaration-mismatch -include $(WORKSPACE)/sdm845Pkg/QualcommPort/Compat/CompatPkg/Include/Shim/QcomEdk2Compat.h
+  GCC:*_*_AARCH64_CC_FLAGS = -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -Wno-pointer-sign -Wno-pointer-to-int-cast -Wno-int-to-pointer-cast -Wno-implicit-fallthrough -Wno-sign-compare -Wno-maybe-uninitialized -Wno-uninitialized -Wno-misleading-indentation -Wno-type-limits -Wno-enum-compare -Wno-discarded-qualifiers -Wno-missing-braces -Wno-address -Wno-array-bounds -Wno-format -Wno-builtin-declaration-mismatch -include $(WORKSPACE)/sdm845Pkg/QualcommPort/Compat/CompatPkg/Shim/QcomEdk2Compat.h
