@@ -19,13 +19,11 @@
 #include <Library/BaseMemoryLib.h>
 #include <Library/DebugLib.h>
 #include <Library/IoLib.h>
-#include <Library/MemoryAllocationLib.h>
 #include <Library/PrintLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
 #include <Library/UefiRuntimeServicesTableLib.h>
 
-#include <Guid/FileSystemInfo.h>
 #include <Protocol/SimpleFileSystem.h>
 
 #include "SpmiBus.h"
@@ -161,116 +159,6 @@ FindEspRoot (
   return EFI_NOT_FOUND;
 }
 
-/**
-  Case-insensitive (ASCII) comparison of a volume label with a request string.
-**/
-STATIC
-BOOLEAN
-VolumeLabelMatches (
-  IN CHAR16  *VolumeLabel,
-  IN CHAR16  *Wanted
-  )
-{
-  CHAR16  A;
-  CHAR16  B;
-
-  for ( ; ; ) {
-    A = *VolumeLabel++;
-    B = *Wanted++;
-    if ((A >= L'a') && (A <= L'z')) {
-      A -= (L'a' - L'A');
-    }
-
-    if ((B >= L'a') && (B <= L'z')) {
-      B -= (L'a' - L'A');
-    }
-
-    if (A != B) {
-      return FALSE;
-    }
-
-    if (A == 0) {
-      return TRUE;
-    }
-  }
-}
-
-/**
-  Find the FAT volume whose label is Label and return its root directory.
-  Returns EFI_NOT_FOUND when no volume carries that label.
-**/
-STATIC
-EFI_STATUS
-FindVolumeByLabel (
-  IN  CHAR16              *Label,
-  OUT EFI_FILE_PROTOCOL  **Root
-  )
-{
-  EFI_STATUS                       Status;
-  EFI_HANDLE                       *Handles = NULL;
-  UINTN                            HandleCount = 0;
-  UINTN                            Index;
-  EFI_SIMPLE_FILE_SYSTEM_PROTOCOL  *Fs;
-  EFI_FILE_PROTOCOL                *Volume;
-  EFI_FILE_SYSTEM_INFO             *FsInfo;
-  UINTN                            Size;
-
-  *Root = NULL;
-
-  Status = gBS->LocateHandleBuffer (
-                  ByProtocol,
-                  &gEfiSimpleFileSystemProtocolGuid,
-                  NULL,
-                  &HandleCount,
-                  &Handles
-                  );
-  if (EFI_ERROR (Status)) {
-    return Status;
-  }
-
-  for (Index = 0; Index < HandleCount; Index++) {
-    Status = gBS->HandleProtocol (Handles[Index], &gEfiSimpleFileSystemProtocolGuid, (VOID **)&Fs);
-    if (EFI_ERROR (Status)) {
-      continue;
-    }
-
-    Volume = NULL;
-    Status = Fs->OpenVolume (Fs, &Volume);
-    if (EFI_ERROR (Status) || (Volume == NULL)) {
-      continue;
-    }
-
-    FsInfo = NULL;
-    Size   = 0;
-    Status = Volume->GetInfo (Volume, &gEfiFileSystemInfoGuid, &Size, NULL);
-    if (Status == EFI_BUFFER_TOO_SMALL) {
-      FsInfo = AllocateZeroPool (Size);
-      if (FsInfo == NULL) {
-        Volume->Close (Volume);
-        continue;
-      }
-
-      Status = Volume->GetInfo (Volume, &gEfiFileSystemInfoGuid, &Size, FsInfo);
-    }
-
-    if (!EFI_ERROR (Status) && (FsInfo != NULL) && VolumeLabelMatches (FsInfo->VolumeLabel, Label)) {
-      FreePool (FsInfo);
-      gBS->FreePool (Handles);
-      *Root = Volume;
-      return EFI_SUCCESS;
-    }
-
-    if (FsInfo != NULL) {
-      FreePool (FsInfo);
-    }
-
-    Volume->Close (Volume);
-  }
-
-  gBS->FreePool (Handles);
-  return EFI_NOT_FOUND;
-}
-
 STATIC
 VOID
 WriteReportFile (
@@ -309,49 +197,25 @@ WriteReportFile (
   }
 }
 
+/**
+  Unconditional BDS reset-chain self test.
+
+  No file, volume or label is needed any more: every boot prints the banner,
+  waits five seconds and then asks the runtime services for EfiResetShutdown.
+  Falling through means ResetSystem() never made it to the PON/PS_HOLD path.
+**/
 STATIC
 VOID
 SelfTestResetChain (
   VOID
   )
 {
-  EFI_STATUS         Status;
-  EFI_FILE_PROTOCOL  *Root = NULL;
-  EFI_FILE_PROTOCOL  *File = NULL;
+  AsciiPrint ("SELFTEST: unconditional build (no resettest.txt needed)\n");
+  AsciiPrint ("SELFTEST: calling gRT->ResetSystem(EfiResetShutdown) in 5s\n");
+  AsciiPrint ("SELFTEST: power off = reset chain GOOD; reboot/9008 = chain BROKEN\n");
 
-  Status = FindVolumeByLabel (L"OP6TLOG", &Root);
-  if (EFI_ERROR (Status) || (Root == NULL)) {
-    return;
-  }
+  gBS->Stall (5000000);
 
-  Status = Root->Open (
-                   Root,
-                   &File,
-                   L"\\resettest.txt",
-                   EFI_FILE_MODE_READ | EFI_FILE_MODE_WRITE,
-                   0
-                   );
-  if (EFI_ERROR (Status)) {
-    Root->Close (Root);
-    return;
-  }
-
-  AsciiPrint ("SELFTEST: resettest.txt found, deleting it\n");
-  AsciiPrint ("SELFTEST: calling gRT->ResetSystem(EfiResetShutdown) in 3s\n");
-  AsciiPrint ("SELFTEST: if the phone powers off -> reset chain is GOOD\n");
-
-  gBS->Stall (3000000);
-
-  Status = File->Delete (File);
-  if (EFI_ERROR (Status)) {
-    AsciiPrint ("SELFTEST: Delete() failed (%r)\n", Status);
-  } else {
-    AsciiPrint ("SELFTEST: resettest.txt deleted\n");
-  }
-
-  Root->Close (Root);
-
-  AsciiPrint ("SELFTEST: gRT->ResetSystem(EfiResetShutdown) now\n");
   gRT->ResetSystem (EfiResetShutdown, EFI_SUCCESS, 0, NULL);
 
   /* Only reached when the runtime reset chain is broken. */
@@ -463,11 +327,9 @@ FajitaPonReportDxeInitialize (
               ((IntRtSts & QPNP_PON_WDOG_BARK_BIT) ? 1 : 0),
               Imem0, Imem1, Imem2, Imem3);
 
-  gBS->Stall (5000000);
-
   /*
-    Optional BDS-stage reset-chain self test: only fires when \resettest.txt
-    exists on the OP6TLOG volume, and deletes it first so it can only fire once.
+    Unconditional BDS-stage reset-chain self test: it always runs after every
+    normal output above, so there is no file or volume to prepare beforehand.
   */
   SelfTestResetChain ();
 
