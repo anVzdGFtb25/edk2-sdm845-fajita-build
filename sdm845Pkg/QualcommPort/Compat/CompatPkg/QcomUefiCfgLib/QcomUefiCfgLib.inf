@@ -25,6 +25,7 @@
 
 [Packages]
   MdePkg/MdePkg.dec
+  ArmPkg/ArmPkg.dec
   QcomPkg/QcomPkg.dec
   CompatPkg/CompatPkg.dec
 
