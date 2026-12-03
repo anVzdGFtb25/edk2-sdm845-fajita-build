@@ -782,7 +782,13 @@
   gQcomTokenSpaceGuid.RamdiskLoadAddress|0x02000000|UINT32|0x00015002
 
   gArmTokenSpaceGuid.PcdArmPsciSupport|FALSE|BOOLEAN|0x00015003
-  gArmTokenSpaceGuid.PcdSystemMemoryBase|0|UINT32|0x00015004
+  #
+  # gArmTokenSpaceGuid.PcdSystemMemoryBase is NOT declared here: boot_images' ArmPkg
+  # also declared it UINT32, so Qualcomm could repeat it; edk2 master's ArmPkg.dec
+  # declares it UINT64 (token 0x29) and the duplicate UINT32 entry here silently
+  # re-typed the PCD for every module in the platform, breaking PcdGet64() in
+  # sdm845Pkg/Library/MemoryInitPeiLib.  Nothing under QcomPkg reads it.
+  #
   
   # Checking if fuses are blown before booting past Sec
   gQcomTokenSpaceGuid.PcdHaltOnRetail|FALSE|BOOLEAN|0x00015005

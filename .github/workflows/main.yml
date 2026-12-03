@@ -84,20 +84,6 @@ jobs:
           chmod +x build.sh mkbootimg.py
           ./build.sh --device fajita
 
-      # TEMPORARY diagnostics for the charger port; remove before merging.
-      - name: Dump autogen (debug)
-        if: always()
-        run: |
-          A=workspace/Build/sdm845Pkg/RELEASE_GCC5/AARCH64/sdm845Pkg/Library/MemoryInitPeiLib/PeiMemoryAllocationLib
-          echo "=== AutoGen.h PCD defines ==="
-          grep -n "PcdSystemMemory" -A2 -B2 $A/DEBUG/AutoGen.h || true
-          echo "=== AutoGen.h head ==="
-          head -40 $A/DEBUG/AutoGen.h || true
-          echo "=== Makefile CC flags ==="
-          grep -n "CC_FLAGS\|MODULE_PCD\|PcdSystemMemory" $A/Makefile | head -40 || true
-          echo "=== DSC dump of our inc as seen ==="
-          sed -n '1,40p' sdm845Pkg/QualcommPort/QualcommPort.dsc.inc || true
-
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
