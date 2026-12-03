@@ -27,6 +27,7 @@
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
 
+#include <Protocol/QcomSpmi.h>
 #include <Protocol/SimpleFileSystem.h>
 
 #include <FajitaPlatformConfig.h>
@@ -71,16 +72,37 @@
 #define TCSR_DLOAD_MODE_BIT         0x10U
 #define TCSR_MINIDUMP_BIT           0x20U
 
+/*
+  Set when FajitaSpmiDxe (or, on an older FV, the prebuilt SPMI.efi) already
+  initialised the PMIC arbiter and installed gQcomSpmiProtocolGuid.  In that
+  case all transactions go through the protocol: this image also links
+  FajitaSpmiLib, but that is a second copy of the library with its own
+  uninitialised state, so SpmiBus_Init() must not be called here any more.
+*/
+STATIC QCOM_SPMI_PROTOCOL  *mSpmiProtocol = NULL;
+
 STATIC
 EFI_STATUS
 SpmiRead8 (
-  IN  UINT8  SlaveId,
-  IN  UINT32 Offset,
-  OUT UINT8  *Value
+  IN  UINT8   SlaveId,
+  IN  UINT32  Offset,
+  OUT UINT8   *Value
   )
 {
   Spmi_Result  Result;
   UINT32       BytesRead = 0;
+
+  if (mSpmiProtocol != NULL) {
+    return mSpmiProtocol->Read (
+                            mSpmiProtocol,
+                            spmiEncodeVSid (0, SlaveId),
+                            0,
+                            Offset,
+                            Value,
+                            1,
+                            &BytesRead
+                            );
+  }
 
   Result = SpmiBus_ReadLong (
              spmiEncodeVSid (0, SlaveId),
@@ -100,12 +122,23 @@ SpmiRead8 (
 STATIC
 EFI_STATUS
 SpmiWrite8 (
-  IN UINT8  SlaveId,
-  IN UINT32 Offset,
-  IN UINT8  Value
+  IN UINT8   SlaveId,
+  IN UINT32  Offset,
+  IN UINT8   Value
   )
 {
   Spmi_Result  Result;
+
+  if (mSpmiProtocol != NULL) {
+    return mSpmiProtocol->Write (
+                            mSpmiProtocol,
+                            spmiEncodeVSid (0, SlaveId),
+                            0,
+                            Offset,
+                            &Value,
+                            1
+                            );
+  }
 
   Result = SpmiBus_WriteLong (
              spmiEncodeVSid (0, SlaveId),
@@ -251,11 +284,18 @@ FajitaPonReportDxeInitialize (
   CHAR8               Text[1024];
   UINTN               Length;
 
-  Result = SpmiBus_Init ();
-  if (Result != SPMI_SUCCESS) {
-    /* FajitaPonDxe already initialised the bus; the library returns an error
-       for a second Init but the reads below still work. */
-    AsciiPrint ("FajitaPonReport: SpmiBus_Init returned %d (bus already up, continuing)\n", Result);
+  Status = gBS->LocateProtocol (&gQcomSpmiProtocolGuid, NULL, (VOID **)&mSpmiProtocol);
+  if (!EFI_ERROR (Status) && (mSpmiProtocol != NULL)) {
+    /* FajitaSpmiDxe brought the bus up at DXE APRIORI time; use its protocol
+       instead of re-initialising the library copy linked into this image. */
+    AsciiPrint ("FajitaPonReport: using gQcomSpmiProtocolGuid (FajitaSpmiDxe already initialised the bus)\n");
+  } else {
+    mSpmiProtocol = NULL;
+    Result = SpmiBus_Init ();
+    if (Result != SPMI_SUCCESS) {
+      /* Kept for compatibility with an FV that has no FajitaSpmiDxe. */
+      AsciiPrint ("FajitaPonReport: no SPMI protocol (%r), SpmiBus_Init returned %d (bus already up, continuing)\n", Status, Result);
+    }
   }
 
   SpmiRead8 (SPMI_SLAVE_PM8998, QPNP_PON_PERPH_SUBTYPE, &Subtype);

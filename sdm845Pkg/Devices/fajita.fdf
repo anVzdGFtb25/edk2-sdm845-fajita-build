@@ -214,11 +214,7 @@ APRIORI DXE {
   INF MdeModulePkg/Universal/Disk/UnicodeCollation/EnglishDxe/EnglishDxe.inf
   INF MdeModulePkg/Universal/FvSimpleFileSystemDxe/FvSimpleFileSystemDxe.inf
 
-  FILE DRIVER = 2a7b4bef-80cd-49e1-b473-374ba4d673fc {
-    SECTION DXE_DEPEX = sdm845Pkg/Binary/845/SPMI/SPMI.depex
-    SECTION PE32 = sdm845Pkg/Binary/845/SPMI/SPMI.efi
-    SECTION UI = "SPMI"
-  }
+  INF sdm845Pkg/Drivers/FajitaSpmiDxe/FajitaSpmiDxe.inf
 
   INF MdeModulePkg/Universal/Variable/RuntimeDxe/VariableRuntimeDxe.inf
   INF EmbeddedPkg/EmbeddedMonotonicCounter/EmbeddedMonotonicCounter.inf
@@ -439,11 +435,7 @@ APRIORI DXE {
     SECTION UI = "I2C"
   }
 
-  FILE DRIVER = 2a7b4bef-80cd-49e1-b473-374ba4d673fc {
-    SECTION DXE_DEPEX = sdm845Pkg/Binary/845/SPMI/SPMI.depex
-    SECTION PE32 = sdm845Pkg/Binary/845/SPMI/SPMI.efi
-    SECTION UI = "SPMI"
-  }
+  INF sdm845Pkg/Drivers/FajitaSpmiDxe/FajitaSpmiDxe.inf
 
   FILE DRIVER = beb12bee-f6e1-11e1-9fb8-6c626de4aeb1 {
     SECTION PE32 = sdm845Pkg/Binary/845/XhciPciEmulation/XhciPciEmulation.efi
