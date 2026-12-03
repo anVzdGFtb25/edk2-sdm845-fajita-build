@@ -358,6 +358,20 @@ sdm845Pkg/Drivers/FajitaPonReportDxe/FajitaPonReportDxe.inf
   sdm845Pkg/Drivers/SynapticsTouchDxe/SynapticsTouchDxe.inf
 
   #
+  # Qualcomm display stack - CONSERVATIVE MODE.
+  #
+  # FajitaDisplayDxe owns the backlight / power-state protocols only; the panel
+  # is left exactly as ABL initialised it.  It talks to the DSI host through
+  # the vendored HALDSILib "load driver state" path, so no HAL_DSI_Init(), no
+  # PHY/PLL programming and no MDSs register writes happen.
+  #
+  sdm845Pkg/Drivers/FajitaDisplayDxe/FajitaDisplayDxe.inf {
+    <LibraryClasses>
+      HALDSILib|sdm845Pkg/QualcommPort/QcomPkg/Library/HALDSILib/HALDSILib.inf
+      UncachedMemoryAllocationLib|sdm845Pkg/QualcommPort/Compat/CompatPkg/UncachedMemoryAllocationLib/UncachedMemoryAllocationLib.inf
+  }
+
+  #
   # Qualcomm display stack -- COMPILE PROBE ONLY.
   #
   # These modules are verbatim copies of boot_images/QcomPkg (see

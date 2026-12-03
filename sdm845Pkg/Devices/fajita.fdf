@@ -529,13 +529,14 @@ APRIORI DXE {
   INF sdm845Pkg/Drivers/sdm845Dxe/sdm845Dxe.inf
   INF sdm845Pkg/Drivers/SimpleFbDxe/SimpleFbDxe.inf
   #
-  # Qualcomm display stack (verbatim QcomPkg sources).
-  # SimpleFbDxe keeps producing GOP for now; DisplayDxe installs
-  # gQcomDisplayPwrCtrlProtocolGuid / gQcomDisplayUtilsProtocolGuid and
-  # drives MDSS/DSI itself.  Remove this line to fall back to the plain
-  # framebuffer driver.
+  # Display: CONSERVATIVE MODE.
+  # ABL owns the panel (DSI link, PLL, on-command sequence) and the
+  # framebuffer; SimpleFbDxe stays the only GOP producer.  This driver
+  # only installs gQcomDisplayPwrCtrlProtocolGuid /
+  # gEfiDisplayPowerStateProtocolGuid and sends DCS 0x51 for brightness.
+  # The full QcomPkg DisplayDxe is built (probe) but NOT in the FV.
   #
-  INF sdm845Pkg/QualcommPort/QcomPkg/Drivers/DisplayDxe/DisplayDxe.inf
+  INF sdm845Pkg/Drivers/FajitaDisplayDxe/FajitaDisplayDxe.inf
 INF sdm845Pkg/Drivers/FajitaPonReportDxe/FajitaPonReportDxe.inf
   
   #

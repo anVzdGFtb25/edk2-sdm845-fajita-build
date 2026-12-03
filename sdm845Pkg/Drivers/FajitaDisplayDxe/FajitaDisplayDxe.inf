@@ -1,0 +1,59 @@
+## @file
+#  FajitaDisplayDxe - conservative display hand-off for the OnePlus 6T.
+#
+#  The panel is initialised by ABL; this driver only owns the backlight and the
+#  power-state protocols.  It deliberately does NOT run MDPInit()/MDPPower()/
+#  DisplayDxeSelectMode(), so no panel reset, no on-command sequence and no
+#  MIPI timing reprogramming happens - the DSI link and the framebuffer ABL
+#  left behind stay exactly as they are.
+#
+#  Brightness goes out as a MIPI DCS 0x51 long write through the vendor
+#  DSI_Display_ClientWrite() primitive, with the DSI driver opened in
+#  "load driver state" mode (no hardware reconfiguration).
+#
+#  Copyright (c) 2026, OpenCode. All rights reserved.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = FajitaDisplayDxe
+  FILE_GUID                      = 6f3d2a90-4c17-4b8e-9a51-2e7c05d1b8f4
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = FajitaDisplayDxeEntry
+
+[Sources]
+  FajitaDisplayDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  QcomPkg/QcomPkg.dec
+  CompatPkg/CompatPkg.dec
+  sdm845Pkg/sdm845Pkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  MemoryAllocationLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+  UefiLib
+  UncachedMemoryAllocationLib
+  HALDSILib
+
+[Protocols]
+  gQcomDisplayPwrCtrlProtocolGuid
+  gEfiDisplayPowerStateProtocolGuid
+
+[BuildOptions]
+  #
+  # dsiHost.h and MDPSystem.h are private headers of the vendored HALDSILib /
+  # MDPLib directories, which are not exported by QcomPkg.dec.
+  #
+  GCC:*_*_AARCH64_CC_FLAGS = -I$(WORKSPACE)/sdm845Pkg/QualcommPort/QcomPkg/Library/HALDSILib -I$(WORKSPACE)/sdm845Pkg/QualcommPort/QcomPkg/Library/MDPLib
+
+[Depex]
+  TRUE
