@@ -21,57 +21,31 @@
 #include <Library/DebugLib.h>
 #include <Library/IoLib.h>
 
+#include <Library/UefiCfgLib.h>
 #include <Library/TzRuntimeLib.h>
 #include <Library/CookieLib.h>
 
 /*
-  FAJITA PORT SHIM -- the only non-verbatim part of this file.
+  FAJITA PORT SHIM -- the only non-verbatim parts of this file.
 
-  Qualcomm's CookieLib reads DloadCookieAddr / DloadCookieValue out of
-  uefiplat.cfg at runtime through UefiCfgLib::GetConfigValue().  Our sdm845
-  UEFI build has no UefiCfgLib, so the values are frozen here, copied from
+  UefiCfgLib::GetConfigValue() is sdm845Pkg/Library/FajitaUefiCfgLib, which
+  answers from sdm845Pkg/Include/FajitaPlatformConfig.h (generated from
+  uefiplat-fajita.cfg):
 
-    QcomPkg/SDM845Pkg/Devices/OnePlus/enchilada/uefiplat.cfg
-        DloadCookieAddr  = 0x01FD3000
-        DloadCookieValue = 0x10
+      DloadCookieAddr  = 0x01FD3000    (TCSR_BOOT_MISC_DETECT)
+      DloadCookieValue = 0x10          (bit4, dload mode)
+      EDLCookieAddr    = 0x01FD3000
 
-  uefiplat.cfg has no EDLCookieAddr, so ClearEDLCookie()/SetEDLCookie() keep
-  using the QcomPkg/QcomPkg.dec defaults of PcdEDLCookieAddr /
-  PcdEDLCookieSize / PcdEDLCookie0 -- which is exactly what the original code
-  falls back to when GetConfigValue() fails:
+  The PcdEDLCookie* fallbacks below keep the QcomPkg.dec defaults, because our
+  build has no gQcomTokenSpaceGuid PCDs:
 
-    gQcomTokenSpaceGuid.PcdEDLCookieAddr|0x066BFFE0
-    gQcomTokenSpaceGuid.PcdEDLCookieSize|12
-    gQcomTokenSpaceGuid.PcdEDLCookie0|0x322A4F99
+      PcdEDLCookieAddr|0x066BFFE0  PcdEDLCookieSize|12  PcdEDLCookie0|0x322A4F99
 
   Everything else in this file is byte-for-byte the Qualcomm source.
 */
-#define DLOAD_COOKIE_ADDR   0x01FD3000
-#define DLOAD_COOKIE_VALUE  0x10
 #define EDL_COOKIE_ADDR     0x066BFFE0
 #define EDL_COOKIE_SIZE     12
 #define EDL_COOKIE0         0x322A4F99
-
-STATIC
-EFI_STATUS
-GetConfigValue (
-  IN  CONST CHAR8  *Name,
-  OUT UINT32       *Value
-  )
-{
-  if (AsciiStrCmp (Name, "DloadCookieAddr") == 0) {
-    *Value = DLOAD_COOKIE_ADDR;
-  } else if (AsciiStrCmp (Name, "DloadCookieValue") == 0) {
-    *Value = DLOAD_COOKIE_VALUE;
-  } else if (AsciiStrCmp (Name, "EDLCookieAddr") == 0) {
-    *Value = EDL_COOKIE_ADDR;
-  } else {
-    *Value = 0;
-    return EFI_NOT_FOUND;
-  }
-
-  return EFI_SUCCESS;
-}
 
 EFI_STATUS
 EFIAPI

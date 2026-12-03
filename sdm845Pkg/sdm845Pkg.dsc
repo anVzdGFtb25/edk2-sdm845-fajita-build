@@ -22,6 +22,7 @@
   CookieLib|sdm845Pkg/Library/FajitaCookieLib/FajitaCookieLib.inf
   SDILib|sdm845Pkg/Library/FajitaSdiLib/FajitaSdiLib.inf
   FajitaHwioShim|sdm845Pkg/Library/FajitaHwioShim/FajitaHwioShim.inf
+  UefiCfgLib|sdm845Pkg/Library/FajitaUefiCfgLib/FajitaUefiCfgLib.inf
   FajitaSpmiLib|sdm845Pkg/Library/FajitaSpmiRuntimeLib/FajitaSpmiLib.inf
   FajitaSpmiRuntimeLib|sdm845Pkg/Library/FajitaSpmiRuntimeSvc/FajitaSpmiRuntimeLib.inf
   FajitaPmicPonLib|sdm845Pkg/Library/FajitaPmicPonLib/FajitaPmicPonLib.inf
