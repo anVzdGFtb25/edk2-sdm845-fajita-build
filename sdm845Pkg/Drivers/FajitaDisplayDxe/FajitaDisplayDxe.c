@@ -367,10 +367,10 @@ FajitaOpenDsiState (
   sDeviceConfig.uFlags           = DSI_DEVICE_FLAGS_LOAD_DRIVER_STATE;
   sDeviceConfig.sMemoryConfig.pCPUAddress     = pDmaBuffer;
   sDeviceConfig.sMemoryConfig.uSize           = 1024;   // DSI_DMA_BUFFER_SIZE
-  sDeviceConfig.sMemoryConfig.sMDPAddress.u.uLowPart     = (UINT32)(UINTN)pDmaBuffer;
-  sDeviceConfig.sMemoryConfig.sMDPAddress.u.uHighPart    = 0;
-  sDeviceConfig.sMemoryConfig.sPhysicalAddress.u.uLowPart  = (UINT32)(UINTN)pDmaBuffer;
-  sDeviceConfig.sMemoryConfig.sPhysicalAddress.u.uHighPart = 0;
+  sDeviceConfig.sMemoryConfig.sMDPAddress.u.uLowPart          = (UINT32)(UINTN)pDmaBuffer;
+  sDeviceConfig.sMemoryConfig.sMDPAddress.u.iHighPart         = 0;
+  sDeviceConfig.sMemoryConfig.sPhysicalAddress.u.uLowPart     = (UINT32)(UINTN)pDmaBuffer;
+  sDeviceConfig.sMemoryConfig.sPhysicalAddress.u.iHighPart    = 0;
 
   eStatus = DSI_Device_Open (&sDeviceConfig, &hDevice);
   if (eStatus != DSI_STATUS_SUCCESS) {
