@@ -137,7 +137,7 @@
   gEfiPartitionRecordGuid
   gEfiHash2ProtocolGuid
 
-[Pcd]
+[FixedPcd]
   gQcomTokenSpaceGuid.PcdBGRTBaseOffset
   gQcomTokenSpaceGuid.PcdBGRTSize
   gEmbeddedTokenSpaceGuid.PcdEmbeddedFdSize
