@@ -461,6 +461,15 @@ APRIORI DXE {
     SECTION UI = "PmicDxe"
   }
 
+  #
+  # Qualcomm charger stack (vendored sources, vendored .inf).
+  # Both have [Depex] TRUE, so no ordering constraint is expressed here; see
+  # CHARGER_PORT.md for what happens if they get dispatched before PmicDxe
+  # publishes gQcomPmicSchg/PmicUsb/PmicPwrOn.
+  #
+  INF QcomPkg/Drivers/ChargerExDxe/ChargerExDxe.inf
+  INF QcomPkg/Drivers/QcomChargerDxe/QcomChargerDxeLA.inf
+
   FILE DRIVER = 11faed4c-b21f-4d88-8e48-c4c28a1e50df {
     SECTION DXE_DEPEX = sdm845Pkg/Binary/845/UsbPwrCtrlDxe/UsbPwrCtrlDxe.depex
     SECTION PE32 = sdm845Pkg/Binary/845/UsbPwrCtrlDxe/UsbPwrCtrlDxe.efi
