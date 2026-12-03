@@ -1,0 +1,47 @@
+## @file
+#  FajitaTimetickRuntimeLib - Qualcomm TimetickRunTimeLib (TimetickLibB),
+#  imported verbatim from boot_images/QcomPkg.
+#
+#  Sources under QcomPkg/ are unmodified.  Shim/ProcAsmLib.h is the only
+#  non-verbatim piece and only maps WriteCNTKCTL() to ArmPkg's
+#  ArmWriteCntkCtl().
+#
+#  Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010007
+  BASE_NAME                      = FajitaTimetickRuntimeLib
+  FILE_GUID                      = 7e2b4c19-5a83-4d6f-9e01-b4c7a2d8f305
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = FajitaTimetickRuntimeLib
+
+[Sources]
+  QcomPkg/Library/TimetickLibB/TimetickRunTime.c
+  QcomPkg/Library/TimetickLibB/TimetickUEFI.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  ArmPkg/ArmPkg.dec
+  sdm845Pkg/sdm845Pkg.dec
+
+[LibraryClasses]
+  ArmLib
+  BaseLib
+  DebugLib
+  DxeServicesTableLib
+  PcdLib
+  UefiBootServicesTableLib
+  UefiRuntimeServicesTableLib
+
+[Pcd]
+  gsdm845PkgTokenSpaceGuid.PcdQTimerAC_BasePhys
+  gsdm845PkgTokenSpaceGuid.PcdQTimerV1BasePhys
+  gsdm845PkgTokenSpaceGuid.PcdQTimerV2BasePhys
+  gsdm845PkgTokenSpaceGuid.PcdQTimerFrame
+
+[Guids]
+  gEfiEventVirtualAddressChangeGuid
