@@ -1,0 +1,44 @@
+#/** @file 
+#                    FajitaSdiLib.inf
+#  
+#  Library for SDI reset support
+#  
+#  Copyright (c) 2017, Qualcomm Technologies Inc. All rights reserved.<BR>
+#  
+#  Fajita port: SDILib.c is the unmodified Qualcomm source except for the
+#  include of the request structures, which are copied out of
+#  QcomPkg/Include/scm_sip_interface.h into sdm845Pkg's ArmSmcLib-based
+#  TzRuntimeLib.h replacement.
+#  
+#**/
+#==============================================================================
+#                              EDIT HISTORY
+#
+#
+# when       who     what, where, why
+# --------   ---     ---------------------------------------------------------
+# 03/23/13   c_mk    Initial revision.
+#
+#==============================================================================
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = FajitaSdiLib
+  FILE_GUID                      = 6d2e4c81-3b5a-4e29-8d71-9f0b2c3d4e56
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = SDILib
+
+[Sources.common]
+  SDILib.c
+  
+[Packages]
+  MdePkg/MdePkg.dec
+  ArmPkg/ArmPkg.dec
+  sdm845Pkg/sdm845Pkg.dec
+
+[LibraryClasses]
+  ArmSmcLib
+  BaseLib
+  BaseMemoryLib
+  DebugLib

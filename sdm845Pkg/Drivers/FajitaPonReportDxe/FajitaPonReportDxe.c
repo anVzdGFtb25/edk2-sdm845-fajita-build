@@ -53,6 +53,17 @@
 #define IMEM_OFF_RESET_STATUS       0x28U   /* AOSS_CC_RESET_STATUS snapshot */
 #define IMEM_OFF_SBL1_ERROR         0x48U   /* != 0 = XBL took an error path */
 
+/*
+  TCSR_BOOT_MISC_DETECT: uefiplat.cfg DloadCookieAddr = 0x01FD3000.
+  bit4 = dload mode, bit5 = minidump/EDL collect.  ClearDLOADCookie() writes 0
+  here at reset time, so this is the evidence that the cookie really got
+  cleared (it used to be printed from ResetSystemLib with DEBUG(), which is
+  compiled out in RELEASE and cannot print after ExitBootServices).
+*/
+#define TCSR_BOOT_MISC_DETECT       0x01FD3000U
+#define TCSR_DLOAD_MODE_BIT         0x10U
+#define TCSR_MINIDUMP_BIT           0x20U
+
 STATIC
 EFI_STATUS
 SpmiRead8 (
@@ -228,8 +239,9 @@ FajitaPonReportDxeInitialize (
   UINT32              ImemAbnormal;
   UINT32              ImemResetStatus;
   UINT32              ImemSbl1Error;
+  UINT32              TcsrBootMisc;
   Spmi_Result         Result;
-  CHAR8               Text[512];
+  CHAR8               Text[1024];
   UINTN               Length;
 
   Result = SpmiBus_Init ();
@@ -251,6 +263,12 @@ FajitaPonReportDxeInitialize (
   ImemAbnormal    = MmioRead32 (IMEM_SHARED_BASE + IMEM_OFF_ABNORMAL_RESET);
   ImemResetStatus = MmioRead32 (IMEM_SHARED_BASE + IMEM_OFF_RESET_STATUS);
   ImemSbl1Error   = MmioRead32 (IMEM_SHARED_BASE + IMEM_OFF_SBL1_ERROR);
+  TcsrBootMisc    = MmioRead32 (TCSR_BOOT_MISC_DETECT);
+
+  AsciiPrint ("FajitaPonReport: TCSR_BOOT_MISC(0x01FD3000) = 0x%08x (bit4 dload=%d bit5 minidump=%d)\n",
+              TcsrBootMisc,
+              ((TcsrBootMisc & TCSR_DLOAD_MODE_BIT) ? 1 : 0),
+              ((TcsrBootMisc & TCSR_MINIDUMP_BIT) ? 1 : 0));
 
   AsciiPrint ("FajitaPonReport: before: subtype=0x%02x rev2=0x%02x 0x85A=0x%02x 0x85B=0x%02x\n",
               Subtype, Revision2, Ctl, Ctl2);
@@ -280,6 +298,7 @@ FajitaPonReportDxeInitialize (
              "  PON_INT_RT_STS     (0x810) = 0x%02x   (bit6 = wdog bark, level)\r\n"
              "  PON_LATCHED_STS    (0x818) = 0x%02x   (bit6 = wdog bark, latched)\r\n"
              "  IMEM 0x146BF000 magic=%08x ver=%u abnormal=%u reset_sts=%08x sbl1_err=%u\r\n"
+             "  TCSR_BOOT_MISC     (0x01FD3000) = 0x%08x   (bit4 dload=%d, bit5 minidump=%d)\r\n"
              "\r\n"
              "Interpretation: 0x85A=0x04 -> only the BDS config ran (Windows never"
              " reached our ResetSystemLib); 0x85A=0x07 -> hard reset (Cold) ran;"
@@ -296,7 +315,10 @@ FajitaPonReportDxeInitialize (
              ImemVersion,
              ImemAbnormal,
              ImemResetStatus,
-             ImemSbl1Error
+             ImemSbl1Error,
+             TcsrBootMisc,
+             ((TcsrBootMisc & TCSR_DLOAD_MODE_BIT) ? 1 : 0),
+             ((TcsrBootMisc & TCSR_MINIDUMP_BIT) ? 1 : 0)
              );
 
   AsciiPrint ("\n");

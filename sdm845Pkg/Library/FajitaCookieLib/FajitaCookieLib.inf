@@ -1,0 +1,44 @@
+#  @file FajitaCookieLib.inf
+#  
+#  Library for offline crash dump support
+#  
+#  Copyright (c) 2016-2017, Qualcomm Technologies Inc. All rights reserved.<BR>
+#  
+#  Fajita port: CookieLib.c is the unmodified Qualcomm source except for the
+#  UefiCfgLib -> uefiplat.cfg constants shim at the top of the file.  The
+#  Qualcomm TzRuntimeLib.h is replaced by sdm845Pkg's ArmSmcLib-based
+#  equivalent (sdm845Pkg/Include/Library/TzRuntimeLib.h).
+#  
+#==============================================================================
+#                              EDIT HISTORY
+#
+#
+# when       who     what, where, why
+# --------   ---     ----------------------------------------------------------
+# 09/26/16   vk      Cleanup to make it baselib
+# 08/11/16   bh      Initial revision.
+#
+#==============================================================================
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = FajitaCookieLib
+  FILE_GUID                      = 5c1d3b7e-2a4f-4d18-9c60-8e7a1b2d3f45
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = CookieLib
+
+[Sources.common]
+  CookieLib.c
+  
+[Packages]
+  MdePkg/MdePkg.dec
+  ArmPkg/ArmPkg.dec
+  sdm845Pkg/sdm845Pkg.dec
+
+[LibraryClasses]
+  ArmSmcLib
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  IoLib
