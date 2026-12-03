@@ -111,6 +111,7 @@
   QcomPkg/Drivers/ChargerExDxe/ChargerExDxe.inf {
     <LibraryClasses>
       NULL|QcomPkg/Library/MuslLib/MuslLib.inf
+      NULL|ChargerPortPkg/Library/BaseLibCompat/BaseLibCompat.inf
       NULL|ChargerPortPkg/Library/UefiCfgExtLib/UefiCfgExtLib.inf
       NULL|ChargerPortPkg/Library/SerialPortExtLib/SerialPortExtLib.inf
   }
@@ -122,6 +123,7 @@
   QcomPkg/Drivers/QcomChargerDxe/QcomChargerDxeLA.inf {
     <LibraryClasses>
       NULL|QcomPkg/Library/MuslLib/MuslLib.inf
+      NULL|ChargerPortPkg/Library/BaseLibCompat/BaseLibCompat.inf
       NULL|ChargerPortPkg/Library/UefiCfgExtLib/UefiCfgExtLib.inf
       NULL|ChargerPortPkg/Library/SerialPortExtLib/SerialPortExtLib.inf
   }

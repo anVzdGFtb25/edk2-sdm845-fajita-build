@@ -1,0 +1,23 @@
+#/** @file BaseLibCompat.inf
+#
+#  Restores the BaseLib entry points edk2 deleted but the Qualcomm charger code
+#  still calls.  Linked as NULL| into the charger modules only.
+#
+#  Copyright (c) 2026, OpenCode. All rights reserved.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+#**/
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = BaseLibCompat
+  FILE_GUID                      = 2F5C9E14-6B08-4A3D-9E71-C0D83B5A6F24
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = BaseLibCompat
+
+[Sources]
+  BaseLibCompat.c
+
+[Packages]
+  MdePkg/MdePkg.dec

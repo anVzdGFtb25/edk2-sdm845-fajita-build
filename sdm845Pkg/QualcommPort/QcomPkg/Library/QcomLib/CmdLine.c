@@ -178,9 +178,28 @@ GetCmdLineArgs (IN  EFI_HANDLE      ImageHandle,
   *ArgvArrayPtr = ArgStrPtr;
 
   if (WideCharArg)
-    CmdStr = UnicodeStrToAsciiStr ((CHAR16 *)CmdStr, (AllocdMem + ArgsSize));
+  {
+    /* edk2 keeps only the bounded UnicodeStrToAsciiStrS(); the old
+       UnicodeStrToAsciiStr() returned the destination pointer. */
+    UnicodeStrToAsciiStrS (
+      (CHAR16 *)CmdStr,
+      (CHAR8 *)(AllocdMem + ArgsSize),
+      AllocSize - ArgsSize
+      );
+  }
   else
-    CmdStr = AsciiStrnCpy ((AllocdMem + ArgsSize), CmdStr, AllocSize - ArgsSize);
+  {
+    /* edk2's AsciiStrnCpy() returns VOID; the bounded variant is used so the
+       destination size is still spelled out as it was before. */
+    AsciiStrnCpyS (
+      (CHAR8 *)(AllocdMem + ArgsSize),
+      AllocSize - ArgsSize,
+      CmdStr,
+      AllocSize - ArgsSize - 1
+      );
+  }
+
+  CmdStr = (CHAR8 *)(AllocdMem + ArgsSize);
 
   /* Now CmdStr should have Ascii string, split them into Argc, Argv format */
   Status = ProcessCmdLineStr (CmdStr, LoadedImage->LoadOptionsSize, ArgcPtr, ArgStrPtr);
