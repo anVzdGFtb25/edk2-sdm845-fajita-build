@@ -21,6 +21,7 @@
 [LibraryClasses.common]
   FajitaSpmiLib|sdm845Pkg/Library/FajitaSpmiRuntimeLib/FajitaSpmiLib.inf
   FajitaSpmiRuntimeLib|sdm845Pkg/Library/FajitaSpmiRuntimeSvc/FajitaSpmiRuntimeLib.inf
+  FajitaPmicPonLib|sdm845Pkg/Library/FajitaPmicPonLib/FajitaPmicPonLib.inf
   ArmLib|ArmPkg/Library/ArmLib/ArmBaseLib.inf
   ArmPlatformLib|sdm845Pkg/Library/sdm845Lib/sdm845Lib.inf
   CompilerIntrinsicsLib|ArmPkg/Library/CompilerIntrinsicsLib/CompilerIntrinsicsLib.inf

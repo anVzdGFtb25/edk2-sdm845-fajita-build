@@ -1,0 +1,48 @@
+## @file
+#  FajitaPmicPonLib - Qualcomm PmicLib PON driver, imported verbatim.
+#
+#  Sources under QcomPkg/ are unmodified copies from
+#  boot_images/QcomPkg (see each file's Qualcomm copyright header).  The
+#  EDK2 glue lives in FajitaPmicPon.c and Shim/ only.
+#
+#  Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010007
+  BASE_NAME                      = FajitaPmicPonLib
+  FILE_GUID                      = 4c7a2d18-93e6-4b0f-b5a1-2f7c8e9d0a34
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = FajitaPmicPonLib
+
+[Sources]
+  FajitaPmicPon.c
+
+  QcomPkg/Library/PmicLib/drivers/pon/src/pm_pon.c
+  QcomPkg/Library/PmicLib/app/pon/src/pm_app_pon.c
+  QcomPkg/Library/PmicLib/comm/spmi_lite/src/pm_comm_spmi_lite.c
+  QcomPkg/Library/PmicLib/target/sdm845_pm8998_pmi8998/system/src/pm_pon_target.c
+  QcomPkg/Library/PmicLib/framework/src/pm_version.c
+  QcomPkg/Library/PmicLib/framework/src/pm_core_wrap.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  sdm845Pkg/sdm845Pkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  FajitaSpmiLib
+  TimerLib
+
+[BuildOptions]
+  #
+  # The imported code predates EDK2's -Werror defaults and uses QC idioms
+  # (pointer/int casts, unused helpers, implicit fallthrough, ...).  Do not
+  # touch the vendor sources; silence the categories here instead.
+  #
+  GCC:*_*_AARCH64_CC_FLAGS = -fno-builtin -include $(WORKSPACE)/sdm845Pkg/Library/FajitaPmicPonLib/Shim/PmicPonCompat.h -Wno-unused-but-set-variable -Wno-unused-function -Wno-missing-braces -Wno-pointer-sign -Wno-pointer-to-int-cast -Wno-int-to-pointer-cast -Wno-implicit-fallthrough -Wno-sign-compare -Wno-maybe-uninitialized -Wno-uninitialized -Wno-misleading-indentation -Wno-type-limits -Wno-enum-compare

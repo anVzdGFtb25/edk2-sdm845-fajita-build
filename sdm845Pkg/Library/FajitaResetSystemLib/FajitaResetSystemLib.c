@@ -42,6 +42,7 @@
 
 #include "SpmiBus.h"
 #include "SpmiTypes.h"
+#include "FajitaPmicPon.h"
 
 //
 // SCM
@@ -69,25 +70,9 @@
 #define PS_HOLD_BASE     0x0C264000U
 
 //
-// PM8998 PON (SPMI USID 0, qcom,power-on@800)
-//
-#define SPMI_SLAVE_PM8998        0x00U
-#define QPNP_PON_PS_HOLD_RST_CTL  0x85AU
-#define QPNP_PON_PS_HOLD_RST_CTL2 0x85BU
-#define QPNP_PON_RESET_EN         0x80U
-
-//
-// pm_pon.c :: pon_reset_cfg_val[]
-//
-#define PM_PON_RESET_CFG_WARM_RESET       0x01U
-#define PM_PON_RESET_CFG_NORMAL_SHUTDOWN  0x04U
-#define PM_PON_RESET_CFG_HARD_RESET       0x07U
-
-//
-// Runtime-safe busy waits (no boot services, no timer library).
+// Runtime-safe busy wait (no boot services, no timer library).
 //
 #define PSHOLD_WAIT_SPINS  0x20000000ULL
-#define PON_STEP_SPINS     0x00040000ULL
 
 STATIC
 VOID
@@ -121,52 +106,6 @@ ScmSipCall (
   Args.Arg6 = ArgInfo;
   ArmCallSmc (&Args);
   return Args.Arg0;
-}
-
-STATIC
-EFI_STATUS
-FajitaPonWrite8 (
-  IN UINT32  Offset,
-  IN UINT8   Value
-  )
-{
-  Spmi_Result  Result;
-
-  Result = SpmiBus_WriteLong (
-             (uint32)spmiEncodeVSid (0, SPMI_SLAVE_PM8998),
-             SPMI_ACCESS_PRIORITY_LOW,
-             Offset,
-             &Value,
-             1
-             );
-  return (Result == SPMI_SUCCESS) ? EFI_SUCCESS : EFI_DEVICE_ERROR;
-}
-
-/**
-  pm_pon_ps_hold_cfg(): disable reset, wait 10 sleep clock cycles, write the
-  reset type, re-enable reset.  Exactly Qualcomm's byte sequence.
-**/
-STATIC
-EFI_STATUS
-FajitaPonSetResetType (
-  IN UINT8  ResetType
-  )
-{
-  EFI_STATUS  Status;
-
-  Status = FajitaPonWrite8 (QPNP_PON_PS_HOLD_RST_CTL2, 0x00);
-  if (EFI_ERROR (Status)) {
-    return Status;
-  }
-
-  FajitaBusyWait (PON_STEP_SPINS); // >= 305 us (WAIT_FOR_SLEEP_CLK_CYCLE(10))
-
-  Status = FajitaPonWrite8 (QPNP_PON_PS_HOLD_RST_CTL, ResetType);
-  if (EFI_ERROR (Status)) {
-    return Status;
-  }
-
-  return FajitaPonWrite8 (QPNP_PON_PS_HOLD_RST_CTL2, QPNP_PON_RESET_EN);
 }
 
 /**
@@ -241,7 +180,11 @@ FajitaPonReset (
 
   SpmiStatus = SpmiBus_Init ();
   if (SpmiStatus == SPMI_SUCCESS) {
-    Status = FajitaPonSetResetType (ResetType);
+    //
+    // Qualcomm pm_pon_ps_hold_cfg(): disable reset, wait 10 sleep clock
+    // cycles, write the reset type, re-enable reset.
+    //
+    Status = FajitaPmicPonPowerOff (ResetType);
   } else {
     Status = EFI_DEVICE_ERROR;
   }
