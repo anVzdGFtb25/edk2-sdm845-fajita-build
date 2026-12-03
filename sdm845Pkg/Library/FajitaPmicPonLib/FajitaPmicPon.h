@@ -50,8 +50,9 @@ FajitaPmicPonPowerOff (
 /**
   Read the PS_HOLD reset configuration registers back (PM8998 PON 0x85A /
   0x85B) through Qualcomm's SPMI byte-read helper.  Read-only: no register
-  write, no state change -- this is the value the reset evidence block wants
-  right before the PON type is reprogrammed.
+  write, no state change.  Kept as a plain read-only helper; nothing in the
+  qcom-evidence-safe image calls it any more (it existed for the reset
+  evidence block, which is gone).
 
   FajitaSpmiLib must already be initialised (SpmiBus_Init()).
 

@@ -1,7 +1,10 @@
 ## @file
 #  FajitaPonReportDxe - read back the PM8998 PON reset registers and publish
-#  them on the console and in \fajita-pon.txt / \fajita-reset.txt /
-#  \fajita-log.txt on the OP6TLOG partition (ESP only as a fallback).
+#  them on the console and in \fajita-pon.txt / \fajita-log.txt on the OP6TLOG
+#  partition (ESP only as a fallback).
+#
+#  qcom-evidence-safe: read-only.  No IMEM writes, no TCSR/IMEM runtime marks,
+#  no \fajita-reset.txt.
 #
 #  Copyright (c) 2026, OpenCode. All rights reserved.
 #  SPDX-License-Identifier: BSD-2-Clause-Patent

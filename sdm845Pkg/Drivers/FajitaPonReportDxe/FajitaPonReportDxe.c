@@ -3,7 +3,7 @@
   the result on the console and in text files on the OP6TLOG partition.
 
   This driver runs at BDS time (depex: SimpleTextOut + SimpleFileSystem), after
-  the SPMI bus is known to work.  It does five things:
+  the SPMI bus is known to work.  It does four things:
 
     - reads 0x805/0x801/0x85A/0x85B/0x810/0x818 and prints them
     - if the PMIC does not already hold NORMAL_SHUTDOWN/RESET_EN, writes
@@ -11,18 +11,19 @@
       its writes were dropped before the arbiter was clocked)
     - re-applies the PON watchdog (bark/bite/reset type) through Qualcomm's
       pm_pon_wdog_cfg() and reads 0x854/0x855/0x856/0x857 back
-    - reads TCSR_BOOT_MISC_DETECT (the dload cookie) so the state of
-      ClearDLOADCookie() is visible in the report
-    - reads the 32-byte RESET EVIDENCE block that FajitaResetSystemLib wrote
-      into shared IMEM (0x146BF000 + 0x7F0) just before the previous reset,
-      reports it and bumps its boot_seq counter (see FajitaResetEvidence.h)
+    - reads TCSR_BOOT_MISC_DETECT (the dload cookie) and the shared-IMEM
+      cookie fields (0x146BF000) so the reset state is visible in the report
 
-  Evidence files (all three in the root of the OP6TLOG partition):
+  Everything it reads is read-only: this driver never writes shared IMEM and
+  never marks a page EFI_MEMORY_RUNTIME.  qcom-evidence-safe removed the
+  RESET EVIDENCE block entirely (no IMEM writes, no TCSR/IMEM runtime marks,
+  no \fajita-reset.txt) to bisect the spontaneous CrashDump regression.
 
-    \fajita-log.txt    append-only history, one "===== boot_seq=N ... ====="
-                       block per boot (PON + RESET + CHARGER + target)
+  Evidence files (both in the root of the OP6TLOG partition):
+
+    \fajita-log.txt    append-only history, one "===== boot ... =====" block
+                       per boot (PON + CHARGER + target)
     \fajita-pon.txt    live PON report for this boot (overwritten)
-    \fajita-reset.txt  the RESET EVIDENCE block alone (overwritten)
 
   OP6TLOG is the single primary target: identified by VolumeLabel through
   SimpleFileSystem + EFI_FILE_SYSTEM_INFO, never by partition number.  The ESP
@@ -55,7 +56,6 @@
 #include <Protocol/SimpleFileSystem.h>
 
 #include <FajitaPlatformConfig.h>
-#include <FajitaResetEvidence.h>
 #include <Library/FajitaRuntimeMarkLib.h>
 
 #include "FajitaPmicPon.h"
@@ -66,7 +66,6 @@
 #define FAJITA_LOG_VOLUME_LABEL  L"OP6TLOG"
 
 #define FAJITA_EVIDENCE_PON_FILE    L"\\fajita-pon.txt"
-#define FAJITA_EVIDENCE_RESET_FILE  L"\\fajita-reset.txt"
 #define FAJITA_EVIDENCE_LOG_FILE    L"\\fajita-log.txt"
 
 /*
@@ -306,8 +305,8 @@ WriteReportFile (
   if (!EFI_ERROR (Status)) {
     //
     // Writing from offset 0 does not shrink an existing file, and the report
-    // length changes between boots (a 10-line evidence block vs a 4-line "no
-    // block" one), so cut the stale tail off.
+    // length changes between boots (the PON reason lines come and go), so cut
+    // the stale tail off.
     //
     FajitaSetFileSize (File, (UINT64)Length);
   }
@@ -757,24 +756,11 @@ FajitaPonReportDxeInitialize (
   UINT32              ImemResetStatus;
   UINT32              ImemSbl1Error;
   UINT32              TcsrBootMisc;
-  UINT32              EvidenceMagic = 0;
-  UINT32              EvidenceMagicInv = 0;
-  UINT32              EvidenceVersion = 0;
-  UINT32              PrevResetType = 0;
-  UINT32              PrevTcsr = 0;
-  UINT32              PrevPonCtl = 0;
-  UINT32              PrevPonCtl2 = 0;
-  UINT32              PrevBootSeq = 0;
-  UINT32              BootSeq = 0;
-  BOOLEAN             EvidenceValid;
   Spmi_Result         Result;
   Spmi_Result         SpmiStatus;
   BOOLEAN             PonSpmiReady;
   UINTN               ReasonsLength;
   CHAR8               Reasons[1024];
-  CHAR8               Evidence[1024];
-  UINTN               EvidenceLength;
-  CHAR8               Conclusion[320];
   CHAR8               Text[4096];
   UINTN               Length;
   CHAR8               Log[2048];
@@ -831,50 +817,11 @@ FajitaPonReportDxeInitialize (
               ((TcsrBootMisc & TCSR_MINIDUMP_BIT) ? 1 : 0));
 
   /*
-    RESET EVIDENCE: the 32-byte block FajitaResetSystemLib wrote into shared
-    IMEM right before it touched the PMIC (FajitaResetEvidence.h).  The PMIC
-    registers the reset path programmed are gone by the time we run -- PON 0x85A
-    already holds the *next* reset type -- so shared IMEM, which survives a
-    warm/hard reset, is the only record of what the reset actually did.
-
-    boot_seq is a plain counter in the same block: this driver is its only
-    writer, and the reset path only preserves it.
+    qcom-evidence-safe: no RESET EVIDENCE block any more.  The 32-byte block at
+    0x146BF000 + 0x7F0 that FajitaResetSystemLib used to write just before the
+    reset, and the boot_seq counter that lived in it, are gone: the reset path
+    no longer writes shared IMEM at all, so there is nothing to read back.
   */
-  EvidenceMagic    = MmioRead32 (FAJITA_RESET_EVIDENCE_ADDRESS + FAJITA_RESET_EVIDENCE_OFF_MAGIC);
-  EvidenceMagicInv = MmioRead32 (FAJITA_RESET_EVIDENCE_ADDRESS + FAJITA_RESET_EVIDENCE_OFF_MAGIC_INV);
-  EvidenceValid    = (BOOLEAN)((EvidenceMagic == FAJITA_RESET_EVIDENCE_MAGIC) &&
-                               (EvidenceMagicInv == ~(UINT32)FAJITA_RESET_EVIDENCE_MAGIC));
-
-  if (EvidenceValid) {
-    EvidenceVersion = MmioRead32 (FAJITA_RESET_EVIDENCE_ADDRESS + FAJITA_RESET_EVIDENCE_OFF_VERSION);
-    PrevResetType   = MmioRead32 (FAJITA_RESET_EVIDENCE_ADDRESS + FAJITA_RESET_EVIDENCE_OFF_RESET_TYPE);
-    PrevTcsr        = MmioRead32 (FAJITA_RESET_EVIDENCE_ADDRESS + FAJITA_RESET_EVIDENCE_OFF_TCSR);
-    PrevPonCtl      = MmioRead32 (FAJITA_RESET_EVIDENCE_ADDRESS + FAJITA_RESET_EVIDENCE_OFF_PON_CTL);
-    PrevPonCtl2     = MmioRead32 (FAJITA_RESET_EVIDENCE_ADDRESS + FAJITA_RESET_EVIDENCE_OFF_PON_CTL2);
-    PrevBootSeq     = MmioRead32 (FAJITA_RESET_EVIDENCE_ADDRESS + FAJITA_RESET_EVIDENCE_OFF_BOOT_SEQ);
-    BootSeq         = PrevBootSeq + 1;
-  } else {
-    /* Nothing usable: first boot after flashing, or a real power cycle. */
-    EvidenceVersion = 0;
-    PrevResetType   = 0;
-    PrevTcsr        = 0;
-    PrevPonCtl      = 0;
-    PrevPonCtl2     = 0;
-    PrevBootSeq     = 0;
-    BootSeq         = 1;
-  }
-
-  MmioWrite32 (FAJITA_RESET_EVIDENCE_ADDRESS + FAJITA_RESET_EVIDENCE_OFF_BOOT_SEQ, BootSeq);
-  AsciiPrint ("FajitaPonReport: RESET EVIDENCE @0x%08x valid=%d magic=0x%08x boot_seq=%u prev_type=%u(%a) TCSR=0x%08x 0x85A=0x%02x 0x85B=0x%02x\n",
-              FAJITA_RESET_EVIDENCE_ADDRESS,
-              (EvidenceValid ? 1 : 0),
-              EvidenceMagic,
-              BootSeq,
-              PrevResetType,
-              FajitaResetTypeName (PrevResetType),
-              PrevTcsr,
-              PrevPonCtl,
-              PrevPonCtl2);
 
   /*
     The PS_HOLD page has to be EFI_MEMORY_RUNTIME before ExitBootServices(); the
@@ -1003,103 +950,6 @@ FajitaPonReportDxeInitialize (
     }
   }
 
-  /*
-    RESET EVIDENCE section: what FajitaResetSystemLib recorded about the last
-    reset, plus the one-line conclusion.  It ends up in \fajita-reset.txt, in
-    the tail of \fajita-pon.txt and inside the \fajita-log.txt block.
-  */
-  if (EvidenceValid) {
-    if (PrevTcsr == 0xFFFFFFFFU) {
-      AsciiSPrint (
-        Conclusion,
-        sizeof (Conclusion),
-        "prev=%a (0x%02x); TCSR was not readable at reset time (0x01FD3000 not runtime-mapped)",
-        FajitaResetTypeName (PrevResetType),
-        PrevResetType
-        );
-    } else if (((PrevTcsr & (TCSR_DLOAD_MODE_BIT | TCSR_MINIDUMP_BIT)) == 0) &&
-               ((PrevTcsr & 0x0FU) == 0))
-    {
-      AsciiSPrint (
-        Conclusion,
-        sizeof (Conclusion),
-        "prev=%a (0x%02x); TCSR bit4/5 both 0 => no dload/minidump request was pending"
-        " before the reset, and bit0-3 (PBL dload source) are 0",
-        FajitaResetTypeName (PrevResetType),
-        PrevResetType
-        );
-    } else {
-      AsciiSPrint (
-        Conclusion,
-        sizeof (Conclusion),
-        "prev=%a (0x%02x); TCSR 0x%08x => bit4 dload=%d bit5 minidump=%d bit0-3 PBL source=0x%x,"
-        " so a download/minidump request was already pending before the reset",
-        FajitaResetTypeName (PrevResetType),
-        PrevResetType,
-        PrevTcsr,
-        ((PrevTcsr & TCSR_DLOAD_MODE_BIT) ? 1 : 0),
-        ((PrevTcsr & TCSR_MINIDUMP_BIT) ? 1 : 0),
-        (PrevTcsr & 0x0FU)
-        );
-    }
-
-    EvidenceLength = AsciiSPrint (
-                       Evidence,
-                       sizeof (Evidence),
-                       "fajita RESET EVIDENCE (shared IMEM 0x%08x, block at +0x%03x)\r\n"
-                       "  magic             = 0x%08x   (~magic matches)\r\n"
-                       "  version           = %u\r\n"
-                       "  boot_seq          = %u   (this boot; the counter lives in the block)\r\n"
-                       "  prev_boot_seq     = %u\r\n"
-                       "  prev_reset_type   = %u (%a)   (0=Shutdown 1=Cold 2=Warm 3=PlatformSpecific)\r\n"
-                       "  prev_TCSR         = 0x%08x   (0x01FD3000; bit0-3 = PBL dload source, bit4 = dload, bit5 = minidump)\r\n"
-                       "  prev_0x85A        = 0x%02x   (PS_HOLD_RST_CTL; 0x04 shutdown, 0x07 hard reset, 0x01 warm/POR)\r\n"
-                       "  prev_0x85B        = 0x%02x   (PS_HOLD_RST_CTL2; bit7 = RESET_EN)\r\n"
-                       "  conclusion        : %a\r\n",
-                       FAJITA_RESET_EVIDENCE_ADDRESS,
-                       FAJITA_RESET_EVIDENCE_OFFSET,
-                       EvidenceMagic,
-                       EvidenceVersion,
-                       BootSeq,
-                       PrevBootSeq,
-                       PrevResetType,
-                       FajitaResetTypeName (PrevResetType),
-                       PrevTcsr,
-                       PrevPonCtl,
-                       PrevPonCtl2,
-                       Conclusion
-                       );
-  } else {
-    AsciiSPrint (
-      Conclusion,
-      sizeof (Conclusion),
-      "no valid block: the last reset did not run through FajitaResetSystemLib,"
-      " or shared IMEM was erased by a real power cycle"
-      );
-
-    EvidenceLength = AsciiSPrint (
-                       Evidence,
-                       sizeof (Evidence),
-                       "fajita RESET EVIDENCE (shared IMEM 0x%08x, block at +0x%03x)\r\n"
-                       "  magic             = 0x%08x   (~magic = 0x%08x) => block not valid\r\n"
-                       "  boot_seq          = %u   (counter restarted)\r\n"
-                       "  conclusion        : %a\r\n",
-                       FAJITA_RESET_EVIDENCE_ADDRESS,
-                       FAJITA_RESET_EVIDENCE_OFFSET,
-                       EvidenceMagic,
-                       EvidenceMagicInv,
-                       BootSeq,
-                       Conclusion
-                       );
-  }
-
-  if ((Length + EvidenceLength + 16) < sizeof (Text)) {
-    Length += AsciiSPrint (Text + Length, sizeof (Text) - Length, "\r\n%a", Evidence);
-  } else {
-    AsciiPrint ("FajitaPonReport: WARNING RESET EVIDENCE does not fit the report buffer\n");
-  }
-
-
   AsciiPrint ("\n");
   AsciiPrint ("FajitaPonReport: PM8998 subtype=0x%02x rev2=0x%02x 0x85A=0x%02x 0x85B=0x%02x\n",
               Subtype, Revision2, Ctl, Ctl2);
@@ -1124,11 +974,6 @@ FajitaPonReportDxeInitialize (
   } else {
     AsciiPrint ("FajitaPonReport: PON reason dump unavailable\n");
   }
-
-  /*
-    RESET EVIDENCE on the screen: the same text that goes to \fajita-reset.txt.
-  */
-  AsciiPrint ("\nFajitaPonReport: RESET EVIDENCE\r\n%a", Evidence);
 
   /*
     Evidence target: the OP6TLOG partition only.  Old builds mirrored the same
@@ -1162,26 +1007,22 @@ FajitaPonReportDxeInitialize (
     }
 
     /*
-      One block per boot, appended to \fajita-log.txt.  RESET is the 10-line
-      evidence block verbatim (first line prefixed with the label), so a single
-      tail of this file answers "what did the last reset do".
+      One block per boot, appended to \fajita-log.txt.  There is no boot_seq
+      any more (its counter lived in the IMEM evidence block), so the timestamp
+      is what tells two boots apart.
     */
     LogLength = AsciiSPrint (
                   Log,
                   sizeof (Log),
-                  "===== boot_seq=%u  %a =====\r\n"
+                  "===== boot  %a =====\r\n"
                   "build    : %s\r\n"
-                  "boot_seq : %u\r\n"
                   "PON      : 0x805=0x%02x 0x801=0x%02x 0x85A=0x%02x 0x85B=0x%02x"
                   " 0x854=%u 0x855=%u 0x856=0x%02x 0x857=0x%02x\r\n"
-                  "RESET    : %a"
                   "CHARGER  : %a\r\n"
                   "LOG      : %a\r\n"
                   "\r\n",
-                  BootSeq,
                   TimeText,
                   BuildString,
-                  BootSeq,
                   Subtype,
                   Revision2,
                   Ctl,
@@ -1190,7 +1031,6 @@ FajitaPonReportDxeInitialize (
                   (WdogS2 & 0x7F),
                   (WdogCtl & 0x0F),
                   WdogCtl2,
-                  Evidence,
                   ChargerText,
                   TargetName
                   );
@@ -1201,7 +1041,6 @@ FajitaPonReportDxeInitialize (
     }
 
     WriteReportFile (LogRoot, FAJITA_EVIDENCE_PON_FILE, Text, Length);
-    WriteReportFile (LogRoot, FAJITA_EVIDENCE_RESET_FILE, Evidence, EvidenceLength);
     LogRoot->Close (LogRoot);
   }
 
@@ -1213,8 +1052,8 @@ FajitaPonReportDxeInitialize (
 
   //
   // No screen-hold delay any more: every value above is also written to the
-  // OP6TLOG partition (fajita-log.txt / fajita-pon.txt / fajita-reset.txt), so
-  // there is no need to keep the boot paused for a photograph.
+  // OP6TLOG partition (fajita-log.txt / fajita-pon.txt), so there is no need
+  // to keep the boot paused for a photograph.
   //
   return EFI_SUCCESS;
 }

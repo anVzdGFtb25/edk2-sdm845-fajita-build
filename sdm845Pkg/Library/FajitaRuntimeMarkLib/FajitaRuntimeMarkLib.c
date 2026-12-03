@@ -1,16 +1,18 @@
 /** @file FajitaRuntimeMarkLib.c
 
-  Mark the pages the reset path writes EFI_MEMORY_RUNTIME before
+  Mark the page the reset path writes EFI_MEMORY_RUNTIME before
   ExitBootServices():
 
     PS_HOLD    (PcdPsHoldAddress, 0x0C264000)  - dropped to reset/shut down
-    shared IMEM (0x146BF000)                   - last-reset evidence block
-    TCSR       (0x01FD3000)                    - dload cookie, read back
 
   Moved out of FajitaPonDxe (deleted) so the marking no longer depends on that
   driver being present and dispatched: the constructor below runs when
   ResetSystemRuntimeDxe -- the module that owns FajitaResetSystemLib -- is
   loaded, which is always before ExitBootServices().
+
+  qcom-evidence-safe: the shared-IMEM (0x146BF000) and TCSR (0x01FD3000) pages
+  are deliberately not marked any more.  Marking them existed only for the
+  last-reset evidence block, which is gone.
 
   Copyright (c) 2026, OpenCode. All rights reserved.
   SPDX-License-Identifier: BSD-2-Clause-Patent
@@ -23,12 +25,9 @@
 #include <Library/PcdLib.h>
 
 #include <FajitaPlatformConfig.h>
-#include <FajitaResetEvidence.h>
 #include <Library/FajitaRuntimeMarkLib.h>
 
 STATIC BOOLEAN  mPSHoldPageIsRuntime = FALSE;
-STATIC BOOLEAN  mImemPageIsRuntime   = FALSE;
-STATIC BOOLEAN  mTcsrPageIsRuntime   = FALSE;
 
 /**
   One page of MMIO: descriptor lookup + EFI_MEMORY_RUNTIME.  The address must
@@ -82,44 +81,8 @@ FajitaMarkPSHoldRuntime (
   return FajitaMarkPageRuntime ((UINTN)FixedPcdGet32 (PcdPsHoldAddress), &mPSHoldPageIsRuntime);
 }
 
-EFI_STATUS
-EFIAPI
-FajitaMarkImemRuntime (
-  VOID
-  )
-{
-  return FajitaMarkPageRuntime ((UINTN)(FAJITA_SHARED_IMEM_BASE & ~0xFFFU), &mImemPageIsRuntime);
-}
-
-EFI_STATUS
-EFIAPI
-FajitaMarkTcsrRuntime (
-  VOID
-  )
-{
-  return FajitaMarkPageRuntime ((UINTN)(FAJITA_DLOAD_COOKIE_ADDR & ~0xFFFU), &mTcsrPageIsRuntime);
-}
-
-BOOLEAN
-EFIAPI
-FajitaIsImemRuntimeMarked (
-  VOID
-  )
-{
-  return mImemPageIsRuntime;
-}
-
-BOOLEAN
-EFIAPI
-FajitaIsTcsrRuntimeMarked (
-  VOID
-  )
-{
-  return mTcsrPageIsRuntime;
-}
-
 /**
-  Library constructor: mark the pages as soon as the owning runtime driver loads.
+  Library constructor: mark the page as soon as the owning runtime driver loads.
   (BASE libraries get the no-argument constructor form in AutoGen.)
 **/
 EFI_STATUS
@@ -133,7 +96,5 @@ FajitaRuntimeMarkLibConstructor (
   // if it cannot resolve the address.
   //
   FajitaMarkPSHoldRuntime ();
-  FajitaMarkImemRuntime ();
-  FajitaMarkTcsrRuntime ();
   return EFI_SUCCESS;
 }
