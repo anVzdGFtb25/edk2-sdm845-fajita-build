@@ -19,6 +19,7 @@
 !include sdm845Pkg/CommonDsc.dsc.inc
 
 [LibraryClasses.common]
+  CookieLib|sdm845Pkg/Library/FajitaCookieLib/FajitaCookieLib.inf
   FajitaSpmiLib|sdm845Pkg/Library/FajitaSpmiRuntimeLib/FajitaSpmiLib.inf
   FajitaSpmiRuntimeLib|sdm845Pkg/Library/FajitaSpmiRuntimeSvc/FajitaSpmiRuntimeLib.inf
   FajitaPmicPonLib|sdm845Pkg/Library/FajitaPmicPonLib/FajitaPmicPonLib.inf
