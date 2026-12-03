@@ -19,6 +19,7 @@
   MdePkg/MdePkg.dec
   MdeModulePkg/MdeModulePkg.dec
   QcomPkg/QcomPkg.dec
+  QcomPkg/SDM845Pkg/SDM845Pkg.dec      # for "msmhwiobase.h"
 
 [LibraryClasses]
   DebugLib

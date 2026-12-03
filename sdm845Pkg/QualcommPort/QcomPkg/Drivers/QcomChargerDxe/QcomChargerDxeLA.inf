@@ -39,6 +39,7 @@
   MdePkg/MdePkg.dec
   EmbeddedPkg/EmbeddedPkg.dec
   QcomPkg/QcomPkg.dec
+  ArmPkg/ArmPkg.dec                    # for <Library/ArmLib.h> via UefiCfgLib.h
 
 
 #[BuildOptions.AARCH64]

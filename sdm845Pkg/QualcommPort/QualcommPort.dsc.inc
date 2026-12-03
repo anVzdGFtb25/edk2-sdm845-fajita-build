@@ -24,21 +24,19 @@
   # ChargerPortPkg is listed at platform level so that *every* module gets
   #   -I sdm845Pkg/QualcommPort/ChargerPortPkg/Include   (compat headers)
   #   -I sdm845Pkg/QualcommPort/QcomPkg                  (boot_images <Include/...>)
-  # without editing a single vendored .inf.  QcomPkg itself is deliberately NOT
-  # listed here: modules pick its include tree up through their own
-  # [Packages] entry, exactly as in boot_images.
+  # without editing the vendored .infs for it.
   #
   ChargerPortPkg/ChargerPortPkg.dec
   #
   # PORT NOTE: Qualcomm's buildex.py gives every module the include tree of
   # every declared package; vanilla EDK2 only merges the *module's* [Packages]
-  # (plus these platform ones).  QcomChargerDxeLA.inf does not list ArmPkg, yet
-  # QcomPkg/Include/Library/UefiCfgLib.h includes <Library/ArmLib.h>, and
-  # SmemTargetLib includes "msmhwiobase.h" from SDM845Pkg/Include.  Listing the
-  # packages here restores the buildex behaviour without touching any .inf.
+  # (plus these platform ones).  The two packages the charger needs beyond its
+  # own list -- ArmPkg (for QcomPkg/Include/Library/UefiCfgLib.h ->
+  # <Library/ArmLib.h>, consumed by QcomChargerDxeLA) and SDM845Pkg (for
+  # SmemTargetLib's "msmhwiobase.h") -- are added to those two .infs instead of
+  # here, because a platform-level entry perturbs PCD resolution for unrelated
+  # PEI modules.
   #
-  ArmPkg/ArmPkg.dec
-  QcomPkg/SDM845Pkg/SDM845Pkg.dec
 
 [LibraryClasses.common]
   #
