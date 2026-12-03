@@ -46,5 +46,4 @@
 #
 [LibraryClasses]
   UefiCfgExtLib
-  SerialPortExtLib
   BaseLibCompat
