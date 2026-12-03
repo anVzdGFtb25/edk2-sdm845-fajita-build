@@ -53,7 +53,7 @@
   # dsiHost.h and MDPSystem.h are private headers of the vendored HALDSILib /
   # MDPLib directories, which are not exported by QcomPkg.dec.
   #
-  GCC:*_*_AARCH64_CC_FLAGS = -I$(WORKSPACE)/sdm845Pkg/QualcommPort/QcomPkg/Library/HALDSILib -I$(WORKSPACE)/sdm845Pkg/QualcommPort/QcomPkg/Library/MDPLib
+  GCC:*_*_AARCH64_CC_FLAGS = -I$(WORKSPACE)/sdm845Pkg/QualcommPort/QcomPkg/Library/HALDSILib -I$(WORKSPACE)/sdm845Pkg/QualcommPort/QcomPkg/Library/HALMDSSLib -I$(WORKSPACE)/sdm845Pkg/QualcommPort/QcomPkg/Library/MDPLib
 
 [Depex]
   TRUE
