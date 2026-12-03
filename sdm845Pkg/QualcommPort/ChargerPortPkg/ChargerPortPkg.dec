@@ -1,27 +1,28 @@
-/** @file ChargerPortPkg.dec
-
-  Glue package for the vendored Qualcomm charger / thermal stack.
-
-  The tree under sdm845Pkg/QualcommPort/QcomPkg is byte-identical to
-  boot_images/QcomPkg -- not one line, not one .inf, was edited.  Two things it
-  cannot do on its own in this EDK2 tree, both handled here:
-
-    * Qualcomm's own build puts the *package root* on the compiler include
-      path, so their sources say   #include <Include/Protocol/EFIChargerEx.h>
-      while EDK2 only exports <Package>/Include.  ../QcomPkg below re-creates
-      that extra -I.
-
-    * edk2 removed ArmPkg's UncachedMemoryAllocationLib after the revision the
-      Qualcomm sources were written against, so Include/Library/
-      UncachedMemoryAllocationLib.h ships here and
-      Library/UncachedMemoryAllocationLib/ provides the instance.
-
-  This package declares no GUIDs and no PCDs: every GUID / protocol / PCD still
-  comes from the unmodified QcomPkg.dec.
-
-  Copyright (c) 2026, OpenCode. All rights reserved.
-  SPDX-License-Identifier: BSD-2-Clause-Patent
-**/
+#/** @file ChargerPortPkg.dec
+#
+#  Glue package for the vendored Qualcomm charger / thermal stack.
+#
+#  The tree under sdm845Pkg/QualcommPort/QcomPkg is byte-identical to
+#  boot_images/QcomPkg -- not one line, not one .inf, was edited.  Two things it
+#  cannot do on its own in this EDK2 tree, both handled here:
+#
+#    * Qualcomm's own build puts the *package root* on the compiler include
+#      path, so their sources say   #include <Include/Protocol/EFIChargerEx.h>
+#      while EDK2 only exports <Package>/Include.  ../QcomPkg below re-creates
+#      that extra -I.
+#
+#    * edk2 removed ArmPkg's UncachedMemoryAllocationLib after the revision the
+#      Qualcomm sources were written against, so Include/Library/
+#      UncachedMemoryAllocationLib.h ships here and
+#      Library/UncachedMemoryAllocationLib/ provides the instance.
+#
+#  This package declares no GUIDs and no PCDs: every GUID / protocol / PCD still
+#  comes from the unmodified QcomPkg.dec.
+#
+#  Copyright (c) 2026, OpenCode. All rights reserved.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+#**/
 
 [Defines]
   DEC_SPECIFICATION              = 0x00010005
