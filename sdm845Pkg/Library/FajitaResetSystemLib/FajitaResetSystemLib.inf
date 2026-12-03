@@ -33,6 +33,7 @@
   DebugLib
   FajitaHwioShim
   FajitaPmicPonLib
+  FajitaRuntimeMarkLib
   FajitaSpmiLib
   FajitaSpmiRuntimeLib
   IoLib
