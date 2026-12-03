@@ -544,11 +544,11 @@
 
   gQcomTokenSpaceGuid.PcdMaxMemRegions|24|UINT32|0x00000380
 
-  gEmbeddedTokenSpaceGuid.PcdEmbeddedAutomaticBootCommand|L""|VOID*|0x00000007
-  gEmbeddedTokenSpaceGuid.PcdEmbeddedDefaultTextColor|0x07|UINT32|0x00000008
-  gEmbeddedTokenSpaceGuid.PcdEmbeddedMemVariableStoreSize|0x10000|UINT32|0x00000009
-  gEmbeddedTokenSpaceGuid.PcdFlashFvMainBase|0x0|UINT64|0x00000043
-  gEmbeddedTokenSpaceGuid.PcdFlashFvMainSize|0x0|UINT64|0x00000045
+# [EDK2 port] duplicate of another package's DEC declaration -> removed for the probe: gEmbeddedTokenSpaceGuid.PcdEmbeddedAutomaticBootCommand|L""|VOID*|0x00000007
+# [EDK2 port] duplicate of another package's DEC declaration -> removed for the probe: gEmbeddedTokenSpaceGuid.PcdEmbeddedDefaultTextColor|0x07|UINT32|0x00000008
+# [EDK2 port] duplicate of another package's DEC declaration -> removed for the probe: gEmbeddedTokenSpaceGuid.PcdEmbeddedMemVariableStoreSize|0x10000|UINT32|0x00000009
+# [EDK2 port] duplicate of another package's DEC declaration -> removed for the probe: gEmbeddedTokenSpaceGuid.PcdFlashFvMainBase|0x0|UINT64|0x00000043
+# [EDK2 port] duplicate of another package's DEC declaration -> removed for the probe: gEmbeddedTokenSpaceGuid.PcdFlashFvMainSize|0x0|UINT64|0x00000045
   
 
   gQcomTokenSpaceGuid.PcdIMemCookiesBase|0x2A03F000|UINT32|0x00000385
@@ -664,13 +664,13 @@
   gQcomTokenSpaceGuid.PcdAcpiFolderPath|"fs0:\\ACPI\\"|VOID*|0x00000900
 
   ## ACPI related 
-  gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemId|"QCOM  "|VOID*|0x00000901
+# [EDK2 port] duplicate of another package's DEC declaration -> removed for the probe: gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemId|"QCOM  "|VOID*|0x00000901
   #Signature_64('Q','C','O','M','E','D','K','2') = 0x324B44454D4F4351 = '2','K','D','E','M','O','C','Q'
-  gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemTableId|0x324B44454D4F4351|UINT64|0x00000902
-  gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemRevision|0x00000001|UINT32|0x00000903
+# [EDK2 port] duplicate of another package's DEC declaration -> removed for the probe: gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemTableId|0x324B44454D4F4351|UINT64|0x00000902
+# [EDK2 port] duplicate of another package's DEC declaration -> removed for the probe: gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultOemRevision|0x00000001|UINT32|0x00000903
   #Signature_32('Q', 'C', 'O', 'M') = 0x4D4F4351
-  gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultCreatorId|0x4D4F4351|UINT32|0x00000904
-  gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultCreatorRevision|0x00000001|UINT32|0x00000905
+# [EDK2 port] duplicate of another package's DEC declaration -> removed for the probe: gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultCreatorId|0x4D4F4351|UINT32|0x00000904
+# [EDK2 port] duplicate of another package's DEC declaration -> removed for the probe: gEfiMdeModulePkgTokenSpaceGuid.PcdAcpiDefaultCreatorRevision|0x00000001|UINT32|0x00000905
 
   # OS Config
   gQcomTokenSpaceGuid.PcdOSConfigItem0|L"hal.dll"|VOID*|0x00000A00
@@ -781,8 +781,8 @@
   gQcomTokenSpaceGuid.TagsAddress|0x01E00000|UINT32|0x00015001
   gQcomTokenSpaceGuid.RamdiskLoadAddress|0x02000000|UINT32|0x00015002
 
-  gArmTokenSpaceGuid.PcdArmPsciSupport|FALSE|BOOLEAN|0x00015003
-  gArmTokenSpaceGuid.PcdSystemMemoryBase|0|UINT32|0x00015004
+# [EDK2 port] duplicate of another package's DEC declaration -> removed for the probe: gArmTokenSpaceGuid.PcdArmPsciSupport|FALSE|BOOLEAN|0x00015003
+# [EDK2 port] duplicate of another package's DEC declaration -> removed for the probe: gArmTokenSpaceGuid.PcdSystemMemoryBase|0|UINT32|0x00015004
   
   # Checking if fuses are blown before booting past Sec
   gQcomTokenSpaceGuid.PcdHaltOnRetail|FALSE|BOOLEAN|0x00015005
