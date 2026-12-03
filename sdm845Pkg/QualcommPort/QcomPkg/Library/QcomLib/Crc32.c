@@ -109,7 +109,7 @@ InitializeCrc32Table ( VOID )
 **/
 EFI_STATUS
 EFIAPI
-CalculateCrc32 (
+QcomCalculateCrc32 (
   IN  VOID    *Data,
   IN  UINTN   DataSize,
   OUT UINT32  *CrcOut

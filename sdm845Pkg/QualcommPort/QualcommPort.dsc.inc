@@ -17,7 +17,7 @@
   # warnings.  boot_images builds them without -Werror; EDK2 turns the whole set
   # on, so silence the classes this code actually trips instead of touching it.
   #
-  GCC:*_*_AARCH64_CC_FLAGS = -Wno-pointer-to-int-cast -Wno-int-to-pointer-cast -Wno-unused-but-set-variable -Wno-unused-function -Wno-unused-value -Wno-unused-parameter -Wno-unused-const-variable -Wno-misleading-indentation -Wno-implicit-fallthrough -Wno-implicit-function-declaration -Wno-stringop-overflow -Wno-stringop-truncation -Wno-address -Wno-array-bounds -Wno-format -Wno-maybe-uninitialized -Wno-parentheses -Wno-sign-compare -Wno-enum-conversion -Wno-cast-function-type -Wno-missing-braces -Wno-builtin-declaration-mismatch -Wno-restrict -Wno-shift-count-overflow
+  GCC:*_*_AARCH64_CC_FLAGS = -Wno-pointer-to-int-cast -Wno-int-to-pointer-cast -Wno-unused-but-set-variable -Wno-unused-function -Wno-unused-value -Wno-unused-parameter -Wno-unused-const-variable -Wno-misleading-indentation -Wno-implicit-fallthrough -Wno-implicit-function-declaration -Wno-stringop-overflow -Wno-stringop-truncation -Wno-address -Wno-array-bounds -Wno-format -Wno-maybe-uninitialized -Wno-parentheses -Wno-sign-compare -Wno-cast-function-type -Wno-missing-braces -Wno-builtin-declaration-mismatch -Wno-restrict -Wno-shift-count-overflow
 
 [Packages]
   #
