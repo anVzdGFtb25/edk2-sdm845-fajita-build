@@ -1,0 +1,27 @@
+/** @file ChargerPortPkg.dec
+
+  Glue package for the vendored Qualcomm charger / thermal stack.
+
+  The vendored tree under sdm845Pkg/QualcommPort/QcomPkg is byte-identical to
+  boot_images/QcomPkg.  Two things it cannot do on its own in this EDK2 tree:
+
+    * Qualcomm's own build puts the *package root* on the compiler include
+      path, so their sources say  #include <Include/Protocol/EFIChargerEx.h>
+      while EDK2 only exports <Package>/Include.  [Includes] below re-creates
+      that extra -I so not a single Qualcomm source line has to change.
+
+    * nothing else.  All GUID / protocol / PCD declarations still come from the
+      unmodified QcomPkg.dec.
+
+  Copyright (c) 2026, OpenCode. All rights reserved.
+  SPDX-License-Identifier: BSD-2-Clause-Patent
+**/
+
+[Defines]
+  DEC_SPECIFICATION              = 0x00010005
+  PACKAGE_NAME                   = ChargerPortPkg
+  PACKAGE_GUID                   = 6f2f4d0b-9a51-4c47-9d0e-1f0d6a3b51c7
+  PACKAGE_VERSION                = 0.1
+
+[Includes.common]
+  ../QcomPkg

@@ -359,3 +359,10 @@ sdm845Pkg/Drivers/FajitaPonReportDxe/FajitaPonReportDxe.inf
 
 [BuildOptions.common]
   GCC:*_*_AARCH64_CC_FLAGS = -Wno-unused-variable
+
+#
+# Vendored Qualcomm charger / thermal stack.  Adds the QcomPkg library class
+# mappings and the charger drivers to [Components]; see the file header for the
+# list of deliberate deviations from Qualcomm's own DSC.
+#
+!include sdm845Pkg/QualcommPort/QualcommPort.dsc.inc

@@ -1,0 +1,102 @@
+#
+# Build glue for the Qualcomm charger / thermal stack.
+#
+# Everything under sdm845Pkg/QualcommPort/QcomPkg is vendored verbatim from
+# boot_images (xbl2nd) QcomPkg.  This file only maps Qualcomm's library classes
+# onto our DSC and registers the drivers in [Components]; it contains no
+# algorithm of its own.
+#
+# Deviations from Qualcomm's own NapaliShared.dsc.inc are marked "PORT NOTE"
+# and are all forced by the fact that we build against edk2 master instead of
+# the boot_images XBLCore.
+#
+
+[LibraryClasses.common]
+  #
+  # Charger stack (mirrors SDM845Pkg/LA/NapaliShared.dsc.inc lines 80-167)
+  #
+  ChargerLib|QcomPkg/Library/ChargerLib/ChargerLibLA.inf
+  ParserLib|QcomPkg/Library/ParserLib/ParserLib.inf
+  QcomLib|QcomPkg/Library/QcomLib/QcomLib.inf
+  QcomBaseLib|QcomPkg/Library/QcomBaseLib/QcomBaseLib.inf
+  QcomUtilsLib|QcomPkg/Library/QcomUtilsLib/QcomUtilsLib.inf
+  BMPLib|QcomPkg/Library/BMPLib/BMPLib.inf
+  GuidedFvLib|QcomPkg/Library/GuidedFvLib/GuidedFvLib.inf
+  FuseControlLib|QcomPkg/Library/FuseControlLib/FuseControlLib.inf
+  ULogApiLib|QcomPkg/Library/ULogApiLib/ULogApiLib.inf
+  ProcLib|QcomPkg/Library/ProcLib/ProcLib.inf
+  SmemLib|QcomPkg/Library/SmemLib/build/SmemLibXBLCore.inf
+  SmemTargetLib|QcomPkg/SDM845Pkg/Library/SmemTargetLib/SmemTargetLib.inf
+  #
+  # PORT NOTE: Qualcomm LA maps BootConfigLib to the Null instance
+  # (NapaliShared.dsc.inc:80).  Sourcing the real SDM845Pkg/Library/
+  # BootConfigLib instead reads the UFS/eMMC boot device through a Qualcomm
+  # boot-config API we do not have; stay with the Null instance they ship for
+  # UEFI and keep the real one vendored for later.
+  #
+  BootConfigLib|QcomPkg/Library/NullLibs/BootConfigLibNull/BootConfigLibNull.inf
+
+  #
+  # PORT NOTE: Qualcomm LA maps PrintLib to PrintShLib, which fetches the print
+  # buffer from a UefiInfoBlk HOB that only their XBLCore publishes.  We keep
+  # MdePkg BasePrintLib (already global) and do not use PrintShLib.
+  #
+
+  UncachedMemoryAllocationLib|ArmPkg/Library/UncachedMemoryAllocationLib/UncachedMemoryAllocationLib.inf
+
+[PcdsFixedAtBuild.common]
+  #
+  # SMEM window, taken verbatim from
+  # SDM845Pkg/Devices/OnePlus/enchilada/Core.dsc:115-119 (same SoC, same value
+  # QcomPkg/SDM845Pkg/Common/Common.dsc.inc:149 uses).
+  #
+  gQcomTokenSpaceGuid.PcdSmemBaseAddress|0x86000000
+  gQcomTokenSpaceGuid.PcdSmemSize|0x00200000
+  gQcomTokenSpaceGuid.PcdSmemInformation|0x00000005
+
+  #
+  # Charger task / charger app gating, as in NapaliShared.dsc.inc:677.
+  #
+  gQcomTokenSpaceGuid.PcdChargerTaskSupported|FALSE
+
+[Components.common]
+  #
+  # Charger extended driver (produces gChargerExProtocolGuid).
+  # Depex is TRUE; it only LocateProtocol()s at runtime.
+  #
+  QcomPkg/Drivers/ChargerExDxe/ChargerExDxe.inf
+
+  #
+  # Charger driver, LA variant (produces gQcomChargerProtocolGuid).
+  # FILE_GUID matches the factory QcomChargerDxeLA image.
+  #
+  QcomPkg/Drivers/QcomChargerDxe/QcomChargerDxeLA.inf
+
+  #
+  # LimitsDxe: no source in boot_images, shipped as the AArch64 binary that
+  # Qualcomm ships (same treatment as sdm845Pkg/Binary).  Not registered here
+  # because a [Binaries] module only needs to appear in the FDF.
+  #
+
+!ifdef $(QCOM_THERMAL_DAL)
+  #
+  # AdcDxe / TsensDxe compile only with the full Qualcomm DAL stack
+  # (DALModEnvLib + DALFwkLib + DALCommonLib + SDM845Pkg/Settings/DALConfig +
+  # PmicApiLib + SPMIApiLib + TsensHwLib).  See CHARGER_PORT.md for the
+  # missing-dependency list; enable this only after that stack is vendored.
+  #
+  QcomPkg/Drivers/AdcDxe/AdcDxe.inf {
+    <LibraryClasses>
+      AdcCoreLib|QcomPkg/Library/AdcLib/build/AdcCoreLib.inf
+      DALModEnvLib|QcomPkg/Library/DALModEnvLib/DALModEnvLib.inf
+      DALFwkLib|QcomPkg/Library/DALFwkLib/DALFwkLib.inf
+      SPMIApiLib|QcomPkg/Library/SPMIApiLib/SPMIApiLib.inf
+      PmicApiLib|QcomPkg/Library/PmicApiLib/PmicApiLib.inf
+  }
+  QcomPkg/Drivers/TsensDxe/TsensDxe.inf {
+    <LibraryClasses>
+      TsensCoreLib|QcomPkg/Library/TsensLib/TsensCoreLib.inf
+      TsensHwLib|QcomPkg/Library/TsensLib/hw/v2/TsensHwLib.inf
+      DALModEnvLib|QcomPkg/Library/DALModEnvLib/DALModEnvLib.inf
+  }
+!endif
