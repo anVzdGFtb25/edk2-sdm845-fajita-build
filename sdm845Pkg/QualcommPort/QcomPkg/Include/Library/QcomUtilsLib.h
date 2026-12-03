@@ -77,22 +77,4 @@ LoadFromFV (IN   CHAR8*    Name,
             OUT  UINT8**   FileBuffer,
             OUT  UINTN*    FileSize);
 
-/**
-  Converts a string to GUID value.
-  Guid Format is xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
-
-  @param Str              The registry format GUID string that contains the GUID value.
-  @param Guid             A pointer to the converted GUID value.
-
-  @retval EFI_SUCCESS     The GUID string was successfully converted to the GUID value.
-  @retval EFI_UNSUPPORTED The input string is not in registry format.
-  @return others          Some error occurred when converting part of GUID value.
-
-**/
-EFI_STATUS
-StrToGuid (
-  IN  CHAR16   *Str,
-  OUT EFI_GUID *Guid
-  );
-
 #endif /* __QCOMUTILSLIB_H__ */
