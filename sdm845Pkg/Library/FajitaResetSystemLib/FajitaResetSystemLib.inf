@@ -29,8 +29,10 @@
   ArmSmcLib
   BaseLib
   BaseMemoryLib
+  CookieLib
   DebugLib
   FajitaPmicPonLib
   FajitaSpmiLib
   FajitaSpmiRuntimeLib
   IoLib
+  SDILib

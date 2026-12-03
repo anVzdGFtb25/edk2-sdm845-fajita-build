@@ -28,6 +28,11 @@
       set_dload_mode (0)      - clear the IMEM download cookie
       scm_disable_sdi ()      - SCM BOOT / WDOG_DEBUG_BOOT_PART
 
+  Both are now the vendored Qualcomm implementations instead of hand-written
+  SCM sequences: ClearDLOADCookie() from QcomPkg CookieLib.c (TZ_IO_ACCESS_WRITE
+  of 0 to DloadCookieAddr = TCSR_BOOT_MISC_DETECT) and SDIDisable() from
+  QcomPkg SDILib.c (TZ_CONFIG_HW_FOR_RAM_DUMP).
+
   Copyright (c) 2026, OpenCode. All rights reserved.
   SPDX-License-Identifier: BSD-2-Clause-Patent
 **/
@@ -36,9 +41,11 @@
 #include <Library/ArmSmcLib.h>
 #include <Library/BaseLib.h>
 #include <Library/BaseMemoryLib.h>
+#include <Library/CookieLib.h>
 #include <Library/DebugLib.h>
 #include <Library/IoLib.h>
 #include <Library/ResetSystemLib.h>
+#include <Library/SDILib.h>
 
 #include "SpmiBus.h"
 #include "SpmiTypes.h"
@@ -50,23 +57,15 @@
 #define SCM_SIP_FNID(s, c) \
   (0x02000000U | ((((s) & 0xFFU) << 8) | ((c) & 0xFFU)))
 
-#define SCM_SVC_BOOT                 0x1U
-#define SCM_SVC_IO                   0x5U
 #define SCM_SVC_PWR                  0x9U
-#define SCM_IO_WRITE                 0x2U
-#define SCM_DLOAD_CMD                0x10U
-#define SCM_WDOG_DEBUG_BOOT_PART     0x9U
 #define SCM_IO_DISABLE_PMIC_ARBITER  0x1U
 #define SCM_IO_DEASSERT_PS_HOLD      0x2U
 
 #define SCM_ARGS_1  0x1U
-#define SCM_ARGS_2  0x2U
 
 //
 // sdm845 / fajita addresses (arch/arm64/boot/dts/qcom/sdm845.dtsi)
 //
-#define IMEM_BASE        0x146BF000U
-#define TCSR_BOOT_MISC   0x01FD3000U
 #define PS_HOLD_BASE     0x0C264000U
 
 //
@@ -110,6 +109,9 @@ ScmSipCall (
 
 /**
   set_dload_mode(0) + scm_disable_sdi() from msm-poweroff.c.
+
+  Thin wrapper around the vendored Qualcomm libraries: ClearDLOADCookie()
+  (QcomPkg CookieLib.c) and SDIDisable() (QcomPkg SDILib.c).
 **/
 STATIC
 VOID
@@ -117,51 +119,17 @@ FajitaClearDloadModeAndSdi (
   VOID
   )
 {
-  UINT64  Status;
-  UINT32  TcsrValue;
+  EFI_STATUS  Status;
 
-  TcsrValue = MmioRead32 (TCSR_BOOT_MISC);
-  DEBUG ((DEBUG_ERROR, "FajitaReset: TCSR_BOOT_MISC (0x%08x) = 0x%08x\n", TCSR_BOOT_MISC, TcsrValue));
-
-  //
-  // QcomPkg CookieLib.c ClearDLOADCookie(): a single TZ_IO_ACCESS_WRITE of 0
-  // to DloadCookieAddr (uefiplat.cfg: 0x01FD3000, i.e. TCSR_BOOT_MISC_DETECT).
-  // Qualcomm deliberately does NOT touch the shared IMEM cookie here, so the
-  // IMEM page is left alone.
-  //
-  Status = ScmSipCall (
-             SCM_SIP_FNID (SCM_SVC_IO, SCM_IO_WRITE),
-             TCSR_BOOT_MISC,
-             0,
-             SCM_ARGS_2
-             );
-  if (Status != 0) {
-    DEBUG ((DEBUG_ERROR, "FajitaReset: ClearDLOADCookie TZ write failed (0x%lx)\n", Status));
+  Status = ClearDLOADCookie ();
+  if (EFI_ERROR (Status)) {
+    DEBUG ((DEBUG_ERROR, "FajitaReset: ClearDLOADCookie failed (0x%lx)\n", Status));
   }
 
-  //
-  // Plain MMIO fallback on the same register (the 2021 ResetRuntimeDxe does the
-  // TxFastcall only, but writing 0 is idempotent and removes any dependency on
-  // TZ_IO_ACCESS_WRITE being available).
-  //
-  MmioWrite32 (TCSR_BOOT_MISC, 0);
-
-  //
-  // QcomPkg SDILib.c SDIDisable(): TZ_CONFIG_HW_FOR_RAM_DUMP with
-  // disable_wd_dbg = 1, boot_partition_sel = 0.
-  //
-  Status = ScmSipCall (
-             SCM_SIP_FNID (SCM_SVC_BOOT, SCM_WDOG_DEBUG_BOOT_PART),
-             1,
-             0,
-             SCM_ARGS_2
-             );
-  if (Status != 0) {
+  Status = SDIDisable ();
+  if (EFI_ERROR (Status)) {
     DEBUG ((DEBUG_ERROR, "FajitaReset: SDIDisable failed (0x%lx)\n", Status));
   }
-
-  TcsrValue = MmioRead32 (TCSR_BOOT_MISC);
-  DEBUG ((DEBUG_ERROR, "FajitaReset: TCSR_BOOT_MISC after clear = 0x%08x\n", TcsrValue));
 }
 
 /**
