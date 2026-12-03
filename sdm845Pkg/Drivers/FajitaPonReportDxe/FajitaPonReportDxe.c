@@ -6,9 +6,9 @@
   the SPMI bus is known to work.  It does three things:
 
     - reads 0x805/0x801/0x85A/0x85B/0x810/0x818 and prints them
-    - if the PMIC does not already hold NORMAL_SHUTDOWN/RESET_EN, writes
-      Qualcomm's sequence once (FajitaPonDxe used to do this in early DXE, but
-      its writes were dropped before the arbiter was clocked)
+    - if the PMIC does not already hold NORMAL_SHUTDOWN/RESET_EN, writes the
+      same hand-written sequence once (FajitaPonDxe does it in early DXE too,
+      but its writes can land before the arbiter is clocked)
     - reads TCSR_BOOT_MISC_DETECT (the dload cookie) so the state of
       ClearDLOADCookie() is visible in \fajita-pon.txt
 
@@ -289,13 +289,13 @@ FajitaPonReportDxeInitialize (
               Subtype, Revision2, Ctl, Ctl2);
 
   /*
-    FajitaPonDxe is gone; it used to run the PmicLib sequence in early DXE and
-    its writes could be dropped (observed 0x85A=0x01 0x85B=0x00 at BDS).  The
-    cold-boot PON configuration now happens here, at BDS, where the SPMI reads
-    above prove the bus works: re-apply Qualcomm's unconditional sequence
-    (0x85B=0x00 -> 0x85A=NORMAL_SHUTDOWN -> 0x85B=0x80) unless the PMIC already
-    holds it.  The reset path writes the type again right before dropping
-    PS_HOLD, so this is only the "PON is sane after a cold boot" step.
+    FajitaPonDxe runs very early in DXE and its writes can be dropped before
+    the SPMI arbiter is clocked (observed 0x85A=0x01 0x85B=0x00 at BDS).  Here
+    at BDS the bus is proven working (the reads above succeeded), so re-apply
+    the same hand-written sequence (0x85B=0x00 -> 0x85A=NORMAL_SHUTDOWN ->
+    0x85B=0x80) unless the PMIC already holds it.  The reset path writes the
+    type again right before dropping PS_HOLD, so this is only the "PON is sane
+    after a cold boot" step.
   */
   if (((Ctl & 0x0F) != 0x04) || ((Ctl2 & 0x80) != 0x80)) {
     AsciiPrint ("FajitaPonReport: PON not configured (0x85A=0x%02x 0x85B=0x%02x), writing Qualcomm sequence\n", Ctl, Ctl2);

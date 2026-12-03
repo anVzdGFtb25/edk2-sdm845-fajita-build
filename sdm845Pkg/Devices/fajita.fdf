@@ -528,6 +528,7 @@ APRIORI DXE {
 
   INF sdm845Pkg/Drivers/sdm845Dxe/sdm845Dxe.inf
   INF sdm845Pkg/Drivers/SimpleFbDxe/SimpleFbDxe.inf
+  INF sdm845Pkg/Drivers/FajitaPonDxe/FajitaPonDxe.inf
 INF sdm845Pkg/Drivers/FajitaPonReportDxe/FajitaPonReportDxe.inf
   
   #
