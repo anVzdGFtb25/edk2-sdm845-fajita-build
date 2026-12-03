@@ -1,6 +1,6 @@
 /** @file
   FajitaPonReportDxe - read the PM8998 PON reset registers back and publish
-  the result both on the console and as a text file.
+  the result on the console and in text files on the OP6TLOG partition.
 
   This driver runs at BDS time (depex: SimpleTextOut + SimpleFileSystem), after
   the SPMI bus is known to work.  It does five things:
@@ -12,16 +12,25 @@
     - re-applies the PON watchdog (bark/bite/reset type) through Qualcomm's
       pm_pon_wdog_cfg() and reads 0x854/0x855/0x856/0x857 back
     - reads TCSR_BOOT_MISC_DETECT (the dload cookie) so the state of
-      ClearDLOADCookie() is visible in \fajita-pon.txt
+      ClearDLOADCookie() is visible in the report
     - reads the 32-byte RESET EVIDENCE block that FajitaResetSystemLib wrote
       into shared IMEM (0x146BF000 + 0x7F0) just before the previous reset,
-      reports it and bumps its boot_seq counter (see FajitaResetEvidence.h).
-      The evidence goes to the screen, to the tail of \fajita-pon.txt and to
-      \fajita-reset.txt.
+      reports it and bumps its boot_seq counter (see FajitaResetEvidence.h)
 
-  Files are written to two volumes when they exist: the ESP (the volume with
-  \EFI) and the FAT32 log partition labelled OP6TLOG.  A missing OP6TLOG
-  volume is not an error.
+  Evidence files (all three in the root of the OP6TLOG partition):
+
+    \fajita-log.txt    append-only history, one "===== boot_seq=N ... ====="
+                       block per boot (PON + RESET + CHARGER + target)
+    \fajita-pon.txt    live PON report for this boot (overwritten)
+    \fajita-reset.txt  the RESET EVIDENCE block alone (overwritten)
+
+  OP6TLOG is the single primary target: identified by VolumeLabel through
+  SimpleFileSystem + EFI_FILE_SYSTEM_INFO, never by partition number.  The ESP
+  is only a fallback when no OP6TLOG volume exists, and copies that older
+  builds left on the ESP are deliberately not updated any more.
+
+  Nothing here can block the boot: every file operation is best-effort and the
+  only failures reported are one-line console messages.
 
   Copyright (c) 2026, OpenCode. All rights reserved.
   SPDX-License-Identifier: BSD-2-Clause-Patent
@@ -30,12 +39,14 @@
 #include <Uefi.h>
 #include <PiDxe.h>
 
+#include <Guid/FileInfo.h>
 #include <Guid/FileSystemInfo.h>
 
 #include <Library/BaseLib.h>
 #include <Library/BaseMemoryLib.h>
 #include <Library/DebugLib.h>
 #include <Library/IoLib.h>
+#include <Library/PcdLib.h>
 #include <Library/PrintLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 #include <Library/UefiLib.h>
@@ -51,8 +62,26 @@
 #include "SpmiBus.h"
 #include "SpmiTypes.h"
 
-/* Extra FAT32 partition the report is mirrored to, if it is present. */
+/* FAT32 partition all evidence goes to; the ESP is only a fallback. */
 #define FAJITA_LOG_VOLUME_LABEL  L"OP6TLOG"
+
+#define FAJITA_EVIDENCE_PON_FILE    L"\\fajita-pon.txt"
+#define FAJITA_EVIDENCE_RESET_FILE  L"\\fajita-reset.txt"
+#define FAJITA_EVIDENCE_LOG_FILE    L"\\fajita-log.txt"
+
+/*
+  Upper bound for the read-modify-write append fallback and for the log file
+  itself: 256 KB is far more than a few thousand boots of text, and keeps the
+  buffer allocation bounded on a 6 MB firmware.
+*/
+#define FAJITA_LOG_MAX_REWRITE  (256U * 1024U)
+
+STATIC
+EFI_STATUS
+FajitaSetFileSize (
+  IN EFI_FILE_PROTOCOL  *File,
+  IN UINT64              Size
+  );
 
 #define SPMI_SLAVE_PM8998           0x00
 
@@ -274,6 +303,15 @@ WriteReportFile (
     Status = File->Write (File, &Length, Text);
   }
 
+  if (!EFI_ERROR (Status)) {
+    //
+    // Writing from offset 0 does not shrink an existing file, and the report
+    // length changes between boots (a 10-line evidence block vs a 4-line "no
+    // block" one), so cut the stale tail off.
+    //
+    FajitaSetFileSize (File, (UINT64)Length);
+  }
+
   File->Flush (File);
   File->Close (File);
 
@@ -284,11 +322,289 @@ WriteReportFile (
   }
 }
 
+STATIC
+EFI_STATUS
+FajitaGetFileSize (
+  IN  EFI_FILE_PROTOCOL  *File,
+  OUT UINT64             *Size
+  )
+{
+  EFI_STATUS     Status;
+  UINTN          InfoSize = 0;
+  EFI_FILE_INFO  *Info = NULL;
+
+  *Size  = 0;
+  Status = File->GetInfo (File, &gEfiFileInfoGuid, &InfoSize, NULL);
+  if (Status != EFI_BUFFER_TOO_SMALL) {
+    return Status;
+  }
+
+  Status = gBS->AllocatePool (EfiBootServicesData, InfoSize, (VOID **)&Info);
+  if (EFI_ERROR (Status) || (Info == NULL)) {
+    return EFI_OUT_OF_RESOURCES;
+  }
+
+  Status = File->GetInfo (File, &gEfiFileInfoGuid, &InfoSize, Info);
+  if (!EFI_ERROR (Status)) {
+    *Size = Info->FileSize;
+  }
+
+  gBS->FreePool (Info);
+  return Status;
+}
+
+STATIC
+EFI_STATUS
+FajitaSetFileSize (
+  IN EFI_FILE_PROTOCOL  *File,
+  IN UINT64              Size
+  )
+{
+  EFI_STATUS     Status;
+  UINTN          InfoSize = 0;
+  EFI_FILE_INFO  *Info = NULL;
+
+  Status = File->GetInfo (File, &gEfiFileInfoGuid, &InfoSize, NULL);
+  if (Status != EFI_BUFFER_TOO_SMALL) {
+    return Status;
+  }
+
+  Status = gBS->AllocatePool (EfiBootServicesData, InfoSize, (VOID **)&Info);
+  if (EFI_ERROR (Status) || (Info == NULL)) {
+    return EFI_OUT_OF_RESOURCES;
+  }
+
+  Status = File->GetInfo (File, &gEfiFileInfoGuid, &InfoSize, Info);
+  if (!EFI_ERROR (Status)) {
+    Info->FileSize = Size;
+    Status         = File->SetInfo (File, &gEfiFileInfoGuid, InfoSize, Info);
+  }
+
+  gBS->FreePool (Info);
+  return Status;
+}
+
+/**
+  Append Text to Name on Root, creating the file when it does not exist yet.
+
+  Two paths, in this order:
+
+    1. SetPosition(0xFFFFFFFFFFFFFFFF), the UEFI spelling of "seek to the end
+       of the file": a real append without reading the old content.  A driver
+       that does not implement it leaves the position at 0, which would
+       silently overwrite the log, so the result is verified with
+       GetPosition() against the size from GetInfo().
+    2. If that check fails: read the whole file (bounded by
+       FAJITA_LOG_MAX_REWRITE), concatenate our text in memory, rewrite it from
+       offset 0 and shrink the file with SetInfo() so no stale tail is left.
+
+  A file larger than FAJITA_LOG_MAX_REWRITE is rotated: the new block replaces
+  the old content.
+
+  Best effort; the caller only prints.  Returns the first failure.
+**/
+STATIC
+EFI_STATUS
+FajitaAppendFile (
+  IN EFI_FILE_PROTOCOL  *Root,
+  IN CONST CHAR16       *Name,
+  IN CHAR8              *Text,
+  IN UINTN               Length
+  )
+{
+  EFI_STATUS         Status;
+  EFI_FILE_PROTOCOL  *File;
+  UINT64             FileSize;
+  UINT64             Position;
+  UINTN              ReadSize;
+  UINTN              OldSize;
+  UINTN              AllSize;
+  UINTN              WriteSize;
+  CHAR8              *Old;
+  CHAR8              *All;
+
+  //
+  // Existing file?  READ|WRITE only: no CREATE, so a missing file lands in the
+  // create path below instead of being created empty here.
+  //
+  Status = Root->Open (
+                   Root,
+                   &File,
+                   (CHAR16 *)Name,
+                   EFI_FILE_MODE_READ | EFI_FILE_MODE_WRITE,
+                   0
+                   );
+  if (EFI_ERROR (Status)) {
+    Status = Root->Open (
+                     Root,
+                     &File,
+                     (CHAR16 *)Name,
+                     EFI_FILE_MODE_CREATE | EFI_FILE_MODE_READ | EFI_FILE_MODE_WRITE,
+                     0
+                     );
+    if (EFI_ERROR (Status)) {
+      AsciiPrint ("FajitaPonReport: cannot create %s (%r)\n", Name, Status);
+      return Status;
+    }
+
+    Status = File->Write (File, &Length, Text);
+    File->Flush (File);
+    File->Close (File);
+    AsciiPrint ("FajitaPonReport: %s created (%u bytes)\n", Name, (UINT32)Length);
+    return Status;
+  }
+
+  Status = FajitaGetFileSize (File, &FileSize);
+  if (EFI_ERROR (Status)) {
+    File->Close (File);
+    AsciiPrint ("FajitaPonReport: %s: GetInfo failed (%r), not appended\n", Name, Status);
+    return Status;
+  }
+
+  //
+  // Path 1: seek to end of file, then verify it really is the end.
+  //
+  Position = 0;
+  Status   = File->SetPosition (File, 0xFFFFFFFFFFFFFFFFULL);
+  if (!EFI_ERROR (Status)) {
+    Status = File->GetPosition (File, &Position);
+  }
+
+  if (!EFI_ERROR (Status) && (Position == FileSize)) {
+    Status = File->Write (File, &Length, Text);
+    File->Flush (File);
+    File->Close (File);
+    AsciiPrint ("FajitaPonReport: %s appended at %u (set-position-to-end)\n",
+                Name, (UINT32)FileSize);
+    return Status;
+  }
+
+  //
+  // Path 2: read + rewrite.  Bounded; a bigger log is rotated instead.
+  //
+  Old      = NULL;
+  OldSize  = 0;
+  if ((FileSize > 0) && (FileSize <= FAJITA_LOG_MAX_REWRITE)) {
+    Status = gBS->AllocatePool (EfiBootServicesData, (UINTN)FileSize, (VOID **)&Old);
+    if (!EFI_ERROR (Status) && (Old != NULL)) {
+      ReadSize = (UINTN)FileSize;
+      Status   = File->SetPosition (File, 0);
+      if (!EFI_ERROR (Status)) {
+        Status = File->Read (File, &ReadSize, Old);
+      }
+
+      if (!EFI_ERROR (Status)) {
+        OldSize = ReadSize;
+      }
+    } else {
+      Status = EFI_OUT_OF_RESOURCES;
+    }
+  } else if (FileSize > FAJITA_LOG_MAX_REWRITE) {
+    AsciiPrint ("FajitaPonReport: %s is %u bytes, rotated\n", Name, (UINT32)FileSize);
+  }
+
+  AllSize = OldSize + Length;
+  All     = NULL;
+  Status  = gBS->AllocatePool (EfiBootServicesData, AllSize, (VOID **)&All);
+  if (EFI_ERROR (Status) || (All == NULL)) {
+    if (Old != NULL) {
+      gBS->FreePool (Old);
+    }
+
+    File->Close (File);
+    AsciiPrint ("FajitaPonReport: %s: no memory for %u bytes, not appended\n",
+                Name, (UINT32)AllSize);
+    return EFI_OUT_OF_RESOURCES;
+  }
+
+  if (OldSize != 0) {
+    CopyMem (All, Old, OldSize);
+    gBS->FreePool (Old);
+  }
+
+  CopyMem (All + OldSize, Text, Length);
+
+  Status = File->SetPosition (File, 0);
+  if (!EFI_ERROR (Status)) {
+    WriteSize = AllSize;
+    Status    = File->Write (File, &WriteSize, All);
+  }
+
+  if (!EFI_ERROR (Status)) {
+    FajitaSetFileSize (File, (UINT64)AllSize);
+  }
+
+  File->Flush (File);
+  File->Close (File);
+  gBS->FreePool (All);
+
+  AsciiPrint ("FajitaPonReport: %s appended at %u (read+rewrite)\n",
+              Name, (UINT32)OldSize);
+  return Status;
+}
+
+/**
+  "YYYY-MM-DD HH:MM:SS" from the RTC, or "no-rtc" when the real time clock is
+  not set yet (VirtualRealTimeClockLib reports year 0 until an OS sets it).
+**/
+STATIC
+VOID
+FajitaTimeText (
+  OUT CHAR8  *Buffer,
+  IN  UINTN   BufferSize
+  )
+{
+  EFI_STATUS  Status;
+  EFI_TIME    Time;
+
+  ZeroMem (&Time, sizeof (Time));
+  Status = gST->RuntimeServices->GetTime (&Time, NULL);
+  if (EFI_ERROR (Status) ||
+      (Time.Year < 2000) ||
+      (Time.Month < 1) || (Time.Month > 12) ||
+      (Time.Day < 1) || (Time.Day > 31))
+  {
+    AsciiSPrint (Buffer, BufferSize, "no-rtc");
+    return;
+  }
+
+  AsciiSPrint (
+    Buffer,
+    BufferSize,
+    "%04u-%02u-%02u %02u:%02u:%02u",
+    Time.Year,
+    Time.Month,
+    Time.Day,
+    Time.Hour,
+    Time.Minute,
+    Time.Second
+    );
+}
+
+/**
+  One line of charger/battery state for the log.
+
+  This image has no ChargerEx / Adc / Tsens protocol: the charger port lives on
+  the qcom-charger branch (sdm845Pkg/QualcommPort/ChargerPortPkg) and is not
+  linked here.  When that package is part of the build, locate it here and
+  format battery-present / voltage / temperature / charge state; until then the
+  line says so instead of guessing (reading the PMIC VADC by hand would mean
+  touching PMIC state, which this evidence chain must not do).
+**/
+STATIC
+VOID
+FajitaChargerText (
+  OUT CHAR8  *Buffer,
+  IN  UINTN   BufferSize
+  )
+{
+  AsciiSPrint (Buffer, BufferSize, "N/A (no ChargerEx/Adc/Tsens protocol in this image)");
+}
+
 /**
   Case-insensitive CHAR16 compare (only ASCII letters are folded; volume labels
   are ASCII on FAT32).
-**/
-STATIC
+**/STATIC
 BOOLEAN
 FajitaLabelEquals (
   IN CONST CHAR16  *Left,
@@ -424,7 +740,6 @@ FajitaPonReportDxeInitialize (
   )
 {
   EFI_STATUS          Status;
-  EFI_FILE_PROTOCOL   *Root = NULL;
   EFI_FILE_PROTOCOL   *LogRoot = NULL;
   UINT8               Subtype = 0;
   UINT8               Revision2 = 0;
@@ -462,6 +777,12 @@ FajitaPonReportDxeInitialize (
   CHAR8               Conclusion[320];
   CHAR8               Text[4096];
   UINTN               Length;
+  CHAR8               Log[2048];
+  UINTN               LogLength;
+  CHAR8               TimeText[40];
+  CHAR8               ChargerText[160];
+  CHAR16              *BuildString;
+  CONST CHAR8         *TargetName;
 
   Status = gBS->LocateProtocol (&gQcomSpmiProtocolGuid, NULL, (VOID **)&mSpmiProtocol);
   if (!EFI_ERROR (Status) && (mSpmiProtocol != NULL)) {
@@ -684,8 +1005,8 @@ FajitaPonReportDxeInitialize (
 
   /*
     RESET EVIDENCE section: what FajitaResetSystemLib recorded about the last
-    reset, plus the one-line conclusion.  Written to \fajita-reset.txt and
-    appended to \fajita-pon.txt on every volume that has room for it.
+    reset, plus the one-line conclusion.  It ends up in \fajita-reset.txt, in
+    the tail of \fajita-pon.txt and inside the \fajita-log.txt block.
   */
   if (EvidenceValid) {
     if (PrevTcsr == 0xFFFFFFFFU) {
@@ -809,28 +1130,79 @@ FajitaPonReportDxeInitialize (
   */
   AsciiPrint ("\nFajitaPonReport: RESET EVIDENCE\r\n%a", Evidence);
 
-  Status = FindEspRoot (&Root);
-  if (!EFI_ERROR (Status) && (Root != NULL)) {
-    WriteReportFile (Root, L"\\fajita-pon.txt", Text, Length);
-    WriteReportFile (Root, L"\\fajita-reset.txt", Evidence, EvidenceLength);
-    Root->Close (Root);
-  } else {
-    AsciiPrint ("FajitaPonReport: no ESP found, ESP copy skipped\n");
-  }
-
   /*
-    Same two files on the FAT32 log partition labelled OP6TLOG.  Found by
-    VolumeLabel (EFI_FILE_SYSTEM_INFO), so no fixed handle/partition number is
-    assumed; if the partition does not exist the mirror is skipped and nothing
-    else changes.
+    Evidence target: the OP6TLOG partition only.  Old builds mirrored the same
+    files to the ESP; that mirror is gone on purpose -- files already sitting on
+    the ESP are left untouched.  The ESP is used only when there is no OP6TLOG
+    volume at all, and the screen says which one was used.
   */
   Status = FindVolumeByLabel (FAJITA_LOG_VOLUME_LABEL, &LogRoot);
   if (!EFI_ERROR (Status) && (LogRoot != NULL)) {
-    WriteReportFile (LogRoot, L"\\fajita-pon.txt", Text, Length);
-    WriteReportFile (LogRoot, L"\\fajita-reset.txt", Evidence, EvidenceLength);
-    LogRoot->Close (LogRoot);
+    TargetName = "OP6TLOG";
   } else {
-    AsciiPrint ("FajitaPonReport: no %s volume, log partition copy skipped\n", FAJITA_LOG_VOLUME_LABEL);
+    LogRoot    = NULL;
+    TargetName = "ESP (fallback, no OP6TLOG)";
+    AsciiPrint ("FajitaPonReport: no %s volume, falling back to the ESP\n", FAJITA_LOG_VOLUME_LABEL);
+    Status = FindEspRoot (&LogRoot);
+    if (EFI_ERROR (Status) || (LogRoot == NULL)) {
+      LogRoot = NULL;
+      AsciiPrint ("evidence: no OP6TLOG, skipped\n");
+    }
+  }
+
+  if (LogRoot != NULL) {
+    AsciiPrint ("FajitaPonReport: evidence target = %a\n", TargetName);
+
+    FajitaTimeText (TimeText, sizeof (TimeText));
+    FajitaChargerText (ChargerText, sizeof (ChargerText));
+
+    BuildString = (CHAR16 *)PcdGetPtr (PcdFirmwareVersionString);
+    if ((BuildString == NULL) || (BuildString[0] == 0)) {
+      BuildString = L"unknown";
+    }
+
+    /*
+      One block per boot, appended to \fajita-log.txt.  RESET is the 10-line
+      evidence block verbatim (first line prefixed with the label), so a single
+      tail of this file answers "what did the last reset do".
+    */
+    LogLength = AsciiSPrint (
+                  Log,
+                  sizeof (Log),
+                  "===== boot_seq=%u  %a =====\r\n"
+                  "build    : %s\r\n"
+                  "boot_seq : %u\r\n"
+                  "PON      : 0x805=0x%02x 0x801=0x%02x 0x85A=0x%02x 0x85B=0x%02x"
+                  " 0x854=%u 0x855=%u 0x856=0x%02x 0x857=0x%02x\r\n"
+                  "RESET    : %a"
+                  "CHARGER  : %a\r\n"
+                  "LOG      : %a\r\n"
+                  "\r\n",
+                  BootSeq,
+                  TimeText,
+                  BuildString,
+                  BootSeq,
+                  Subtype,
+                  Revision2,
+                  Ctl,
+                  Ctl2,
+                  (WdogS1 & 0x7F),
+                  (WdogS2 & 0x7F),
+                  (WdogCtl & 0x0F),
+                  WdogCtl2,
+                  Evidence,
+                  ChargerText,
+                  TargetName
+                  );
+
+    Status = FajitaAppendFile (LogRoot, FAJITA_EVIDENCE_LOG_FILE, Log, LogLength);
+    if (EFI_ERROR (Status)) {
+      AsciiPrint ("evidence: %s append failed (%r), continuing\n", FAJITA_EVIDENCE_LOG_FILE, Status);
+    }
+
+    WriteReportFile (LogRoot, FAJITA_EVIDENCE_PON_FILE, Text, Length);
+    WriteReportFile (LogRoot, FAJITA_EVIDENCE_RESET_FILE, Evidence, EvidenceLength);
+    LogRoot->Close (LogRoot);
   }
 
   AsciiPrint ("FajitaPonReport: PON_INT_RT_STS=0x%02x LATCHED=0x%02x (wdog_bark=%d)  IMEM magic=%08x ver=%u abnormal=%u rst=%08x sbl1err=%u\n",
