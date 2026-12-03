@@ -239,8 +239,8 @@ AllocPool (
   IN UINTN  AllocationSize,
   IN UINTN  Alignment,
   IN BOOLEAN  Zero,
-  IN BOOLEAN  Copy,
-  IN VOID   *Buffer OPTIONAL
+  IN BOOLEAN       Copy,
+  IN CONST VOID    *Buffer OPTIONAL
   )
 {
   VOID   *RetVal;
@@ -344,7 +344,7 @@ UncachedFreeAlignedPool (
   FreeAllocedPages (Buffer);
 }
 
-VOID *
+VOID
 EFIAPI
 UncachedSafeFreePool (
   IN VOID  *Buffer
@@ -353,6 +353,4 @@ UncachedSafeFreePool (
   if (Buffer != NULL) {
     FreeAllocedPages (Buffer);
   }
-
-  return NULL;
 }
