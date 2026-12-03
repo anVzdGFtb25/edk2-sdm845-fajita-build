@@ -344,7 +344,7 @@ UncachedFreeAlignedPool (
   FreeAllocedPages (Buffer);
 }
 
-VOID *
+VOID
 EFIAPI
 UncachedSafeFreePool (
   IN VOID  *Buffer
