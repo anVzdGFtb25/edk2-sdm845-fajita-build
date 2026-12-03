@@ -19,7 +19,7 @@
   FILE_GUID                      = 8b1e4c72-3f5a-4a0d-8e6b-1c9d7a2f5b83
   MODULE_TYPE                    = BASE
   VERSION_STRING                 = 1.0
-  LIBRARY_CLASS                  = QcomLib NpaApiLib
+  LIBRARY_CLASS                  = QcomLib NpaApiLib QcomTargetLib GuidedFvLib BootConfigLib RamPartitionTableLib
 
 [Sources]
   QcomDisplayStubLib.c

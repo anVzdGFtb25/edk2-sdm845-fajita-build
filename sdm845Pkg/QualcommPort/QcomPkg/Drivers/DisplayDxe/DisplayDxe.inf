@@ -75,6 +75,7 @@
 [Guids]
   gOSAVendorGuid
   gBlockIoRefreshGuid
+  gMainFvGuid
 
 #
 # Qualcomm port glue: the imported sources predate EDK2's -Werror defaults

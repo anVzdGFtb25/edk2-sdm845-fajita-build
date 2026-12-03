@@ -190,3 +190,81 @@ npa_complete_request (
   )
 {
 }
+
+/* ------------------------------------------------------------------------ */
+/* Boot-path helpers reached from MDPLib (debug / ULog / splash code paths).  */
+/* All compile-only stubs; none of them is on the display bring-up path.      */
+/* ------------------------------------------------------------------------ */
+
+/**
+  Is this a retail (production-mode) unit?  STUB: answers "not retail".
+
+  @retval FALSE always
+**/
+BOOLEAN
+IsInRetailMode (
+  VOID
+  )
+{
+  return FALSE;
+}
+
+/**
+  Highest DDR bank bit, from the SMEM RAM partition table.  STUB: not
+  available.  MDPLib only logs a warning when this fails (MDPSystem.c:927).
+
+  @param  HighBankBit  Unchanged on failure
+
+  @retval EFI_NOT_FOUND always
+**/
+EFI_STATUS
+GetHighestBankBit (
+  IN OUT UINT8  *HighBankBit
+  )
+{
+  DEBUG ((DEBUG_WARN, "QcomDisplayStubLib: GetHighestBankBit not implemented\n"));
+  return EFI_NOT_FOUND;
+}
+
+/**
+  Load a file out of a GUIDed FV.  STUB: not implemented.
+
+  @retval EFI_UNSUPPORTED always
+**/
+EFI_STATUS
+LoadFileFromGuidedFv (
+  EFI_GUID   *FvGuid,
+  CHAR8      *FileName,
+  OUT UINT8  **FileBuffer,
+  OUT UINTN  *FileSize
+  )
+{
+  DEBUG ((DEBUG_WARN, "QcomDisplayStubLib: LoadFileFromGuidedFv not implemented\n"));
+  return EFI_UNSUPPORTED;
+}
+
+/**
+  Boot device probe.  STUB: this platform boots from UFS.
+
+  @retval TRUE
+**/
+BOOLEAN
+boot_from_ufs (
+  VOID
+  )
+{
+  return TRUE;
+}
+
+/**
+  Boot device probe.  STUB.
+
+  @retval FALSE
+**/
+BOOLEAN
+boot_from_emmc (
+  VOID
+  )
+{
+  return FALSE;
+}
