@@ -3,12 +3,14 @@
   the result both on the console and as a text file on the ESP.
 
   This driver runs at BDS time (depex: SimpleTextOut + SimpleFileSystem), after
-  the SPMI bus is known to work.  It does three things:
+  the SPMI bus is known to work.  It does four things:
 
     - reads 0x805/0x801/0x85A/0x85B/0x810/0x818 and prints them
     - if the PMIC does not already hold NORMAL_SHUTDOWN/RESET_EN, writes
       Qualcomm's sequence once (FajitaPonDxe used to do this in early DXE, but
       its writes were dropped before the arbiter was clocked)
+    - re-applies the PON watchdog (bark/bite/reset type) through Qualcomm's
+      pm_pon_wdog_cfg() and reads 0x854/0x855/0x856/0x857 back
     - reads TCSR_BOOT_MISC_DETECT (the dload cookie) so the state of
       ClearDLOADCookie() is visible in \fajita-pon.txt
 
@@ -48,6 +50,12 @@
 /* Latched status keeps the bark after the condition goes away; RT_STS is level. */
 #define QPNP_PON_LATCHED_STS        (QPNP_PON_PERIPH_BASE + 0x18)
 #define QPNP_PON_WDOG_BARK_BIT      0x40
+
+/* PON PMIC watchdog: bark S1 / bite S2 (seconds), reset type, RESET_EN. */
+#define QPNP_PON_WDOG_S1_TIMER      (QPNP_PON_PERIPH_BASE + 0x54)
+#define QPNP_PON_WDOG_S2_TIMER      (QPNP_PON_PERIPH_BASE + 0x55)
+#define QPNP_PON_WDOG_S2_CTL        (QPNP_PON_PERIPH_BASE + 0x56)
+#define QPNP_PON_WDOG_S2_CTL2       (QPNP_PON_PERIPH_BASE + 0x57)
 
 /*
   Shared IMEM area XBL uses to record why the last reset happened.
@@ -275,6 +283,10 @@ FajitaPonReportDxeInitialize (
   UINT8               Ctl2 = 0;
   UINT8               IntRtSts = 0;
   UINT8               LatchedSts = 0;
+  UINT8               WdogS1 = 0;
+  UINT8               WdogS2 = 0;
+  UINT8               WdogCtl = 0;
+  UINT8               WdogCtl2 = 0;
   UINT32              ImemMagic;
   UINT32              ImemVersion;
   UINT32              ImemAbnormal;
@@ -379,6 +391,23 @@ FajitaPonReportDxeInitialize (
     }
   }
 
+  /*
+    Read the watchdog registers back through the protocol (independent of the
+    PON library) so the effective bark/bite/reset-type/enable state is visible
+    in RELEASE builds too, where the library's DEBUG() output is compiled out.
+  */
+  SpmiRead8 (SPMI_SLAVE_PM8998, QPNP_PON_WDOG_S1_TIMER, &WdogS1);
+  SpmiRead8 (SPMI_SLAVE_PM8998, QPNP_PON_WDOG_S2_TIMER, &WdogS2);
+  SpmiRead8 (SPMI_SLAVE_PM8998, QPNP_PON_WDOG_S2_CTL, &WdogCtl);
+  SpmiRead8 (SPMI_SLAVE_PM8998, QPNP_PON_WDOG_S2_CTL2, &WdogCtl2);
+
+  AsciiPrint ("FajitaPonReport: PON_WDOG 0x854=%u 0x855=%u 0x856=0x%02x 0x857=0x%02x (reset_en=%d)\n",
+              (WdogS1 & 0x7F),
+              (WdogS2 & 0x7F),
+              (WdogCtl & 0x0F),
+              WdogCtl2,
+              ((WdogCtl2 & 0x80) ? 1 : 0));
+
   Length = AsciiSPrint (
              Text,
              sizeof (Text),
@@ -387,6 +416,8 @@ FajitaPonReportDxeInitialize (
              "  REVISION2          (0x801) = 0x%02x\r\n"
              "  PS_HOLD_RST_CTL    (0x85A) = 0x%02x   (0x04 = shutdown, 0x07 = hard reset, 0x01 = warm reset/POR)\r\n"
              "  PS_HOLD_RST_CTL2   (0x85B) = 0x%02x   (bit7 = RESET_EN)\r\n"
+             "  PON_WDOG           (0x854/55/56/57) = %u/%u/0x%02x/0x%02x\r\n"
+             "                                 (bark S1 s, bite S2 s, reset type, bit7 = S2 RESET_EN)\r\n"
              "  PON_INT_RT_STS     (0x810) = 0x%02x   (bit6 = wdog bark, level)\r\n"
              "  PON_LATCHED_STS    (0x818) = 0x%02x   (bit6 = wdog bark, latched)\r\n"
              "  IMEM 0x%08x magic=%08x ver=%u abnormal=%u reset_sts=%08x sbl1_err=%u\r\n"
@@ -402,6 +433,10 @@ FajitaPonReportDxeInitialize (
              Revision2,
              Ctl,
              Ctl2,
+             (WdogS1 & 0x7F),
+             (WdogS2 & 0x7F),
+             (WdogCtl & 0x0F),
+             WdogCtl2,
              IntRtSts,
              LatchedSts,
              IMEM_SHARED_BASE,
