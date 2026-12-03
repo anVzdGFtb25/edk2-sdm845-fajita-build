@@ -75,3 +75,12 @@
 [Guids]
   gOSAVendorGuid
   gBlockIoRefreshGuid
+
+#
+# Qualcomm port glue: the imported sources predate EDK2's -Werror defaults
+# and trip several -W categories on GCC.  The vendor sources are unmodified;
+# only the warning filters are relaxed here (identical to the approach used
+# by sdm845Pkg/Library/FajitaPmicPonLib).
+#
+[BuildOptions]
+  GCC:*_*_AARCH64_CC_FLAGS = -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -Wno-pointer-sign -Wno-pointer-to-int-cast -Wno-int-to-pointer-cast -Wno-implicit-fallthrough -Wno-sign-compare -Wno-maybe-uninitialized -Wno-uninitialized -Wno-misleading-indentation -Wno-type-limits -Wno-enum-compare -Wno-discarded-qualifiers -Wno-missing-braces -Wno-address -Wno-array-bounds -Wno-format -Wno-builtin-declaration-mismatch

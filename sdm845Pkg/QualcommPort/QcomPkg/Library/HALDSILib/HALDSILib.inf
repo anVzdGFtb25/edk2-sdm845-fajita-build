@@ -43,4 +43,11 @@
 [BuildOptions.AARCH64]
 MSFT: *_VS2015x86_*_PLATFORM_FLAGS == /wd4312 /wd4245 /wd4018 /wd4244 /wd4146 /wd4308 /wd4706 /wd4389 /wd4152 /wd4459 /wd4204 /wd4311 /wd4090 /wd4701 /wd4457 /wd4295 /wd4703 /wd4133 /wd4047 /wd4221 /wd4020 /wd4057 /wd4334 /wd4113 /wd4267
 
-
+#
+# Qualcomm port glue: the imported sources predate EDK2's -Werror defaults
+# and trip several -W categories on GCC.  The vendor sources are unmodified;
+# only the warning filters are relaxed here (identical to the approach used
+# by sdm845Pkg/Library/FajitaPmicPonLib).
+#
+[BuildOptions]
+  GCC:*_*_AARCH64_CC_FLAGS = -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -Wno-pointer-sign -Wno-pointer-to-int-cast -Wno-int-to-pointer-cast -Wno-implicit-fallthrough -Wno-sign-compare -Wno-maybe-uninitialized -Wno-uninitialized -Wno-misleading-indentation -Wno-type-limits -Wno-enum-compare -Wno-discarded-qualifiers -Wno-missing-braces -Wno-address -Wno-array-bounds -Wno-format -Wno-builtin-declaration-mismatch
