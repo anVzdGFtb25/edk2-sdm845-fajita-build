@@ -375,7 +375,7 @@ sdm845Pkg/Drivers/FajitaPonReportDxe/FajitaPonReportDxe.inf
   sdm845Pkg/QualcommPort/QcomPkg/Library/I2CApiLib/I2CApiLib.inf
   sdm845Pkg/QualcommPort/QcomPkg/SDM845Pkg/Library/MDPPlatformLib/MDPPlatformLib.inf {
     <LibraryClasses>
-      NpaApiLib|sdm845Pkg/QualcommPort/Compat/QcomDisplayStubLib/QcomDisplayStubLib.inf
+      NpaApiLib|sdm845Pkg/QualcommPort/Compat/CompatPkg/QcomDisplayStubLib/QcomDisplayStubLib.inf
   }
   sdm845Pkg/QualcommPort/QcomPkg/Library/MDPLib/MDPLib.inf {
     <LibraryClasses>
@@ -383,11 +383,11 @@ sdm845Pkg/Drivers/FajitaPonReportDxe/FajitaPonReportDxe.inf
       HALDSILib|sdm845Pkg/QualcommPort/QcomPkg/Library/HALDSILib/HALDSILib.inf
       ExternalDisplayLib|sdm845Pkg/QualcommPort/QcomPkg/Library/ExternalDisplayLib/ExternalDisplayLib.inf
       MDPPlatformLib|sdm845Pkg/QualcommPort/QcomPkg/SDM845Pkg/Library/MDPPlatformLib/MDPPlatformLib.inf
-      UefiCfgLib|sdm845Pkg/QualcommPort/Compat/QcomUefiCfgLib/QcomUefiCfgLib.inf
-      UncachedMemoryAllocationLib|sdm845Pkg/QualcommPort/Compat/UncachedMemoryAllocationLib/UncachedMemoryAllocationLib.inf
+      UefiCfgLib|sdm845Pkg/QualcommPort/Compat/CompatPkg/QcomUefiCfgLib/QcomUefiCfgLib.inf
+      UncachedMemoryAllocationLib|sdm845Pkg/QualcommPort/Compat/CompatPkg/UncachedMemoryAllocationLib/UncachedMemoryAllocationLib.inf
       BaseSynchronizationLib|MdePkg/Library/BaseSynchronizationLib/BaseSynchronizationLib.inf
       I2CApiLib|sdm845Pkg/QualcommPort/QcomPkg/Library/I2CApiLib/I2CApiLib.inf
-      NpaApiLib|sdm845Pkg/QualcommPort/Compat/QcomDisplayStubLib/QcomDisplayStubLib.inf
+      NpaApiLib|sdm845Pkg/QualcommPort/Compat/CompatPkg/QcomDisplayStubLib/QcomDisplayStubLib.inf
       RamPartitionTableLib|sdm845Pkg/QualcommPort/ProbeStub/QcomPortProbeStub.inf
       FdtLib|EmbeddedPkg/Library/FdtLib/FdtLib.inf
   }
@@ -398,15 +398,15 @@ sdm845Pkg/Drivers/FajitaPonReportDxe/FajitaPonReportDxe.inf
       HALDSILib|sdm845Pkg/QualcommPort/QcomPkg/Library/HALDSILib/HALDSILib.inf
       ExternalDisplayLib|sdm845Pkg/QualcommPort/QcomPkg/Library/ExternalDisplayLib/ExternalDisplayLib.inf
       MDPPlatformLib|sdm845Pkg/QualcommPort/QcomPkg/SDM845Pkg/Library/MDPPlatformLib/MDPPlatformLib.inf
-      UefiCfgLib|sdm845Pkg/QualcommPort/Compat/QcomUefiCfgLib/QcomUefiCfgLib.inf
-      UncachedMemoryAllocationLib|sdm845Pkg/QualcommPort/Compat/UncachedMemoryAllocationLib/UncachedMemoryAllocationLib.inf
+      UefiCfgLib|sdm845Pkg/QualcommPort/Compat/CompatPkg/QcomUefiCfgLib/QcomUefiCfgLib.inf
+      UncachedMemoryAllocationLib|sdm845Pkg/QualcommPort/Compat/CompatPkg/UncachedMemoryAllocationLib/UncachedMemoryAllocationLib.inf
       BaseSynchronizationLib|MdePkg/Library/BaseSynchronizationLib/BaseSynchronizationLib.inf
       FdtLib|EmbeddedPkg/Library/FdtLib/FdtLib.inf
       I2CApiLib|sdm845Pkg/QualcommPort/QcomPkg/Library/I2CApiLib/I2CApiLib.inf
-      NpaApiLib|sdm845Pkg/QualcommPort/Compat/QcomDisplayStubLib/QcomDisplayStubLib.inf
+      NpaApiLib|sdm845Pkg/QualcommPort/Compat/CompatPkg/QcomDisplayStubLib/QcomDisplayStubLib.inf
       RamPartitionTableLib|sdm845Pkg/QualcommPort/ProbeStub/QcomPortProbeStub.inf
       QcomBaseLib|sdm845Pkg/QualcommPort/ProbeStub/QcomPortProbeStub.inf
-      QcomLib|sdm845Pkg/QualcommPort/Compat/QcomDisplayStubLib/QcomDisplayStubLib.inf
+      QcomLib|sdm845Pkg/QualcommPort/Compat/CompatPkg/QcomDisplayStubLib/QcomDisplayStubLib.inf
   }
 
 [BuildOptions.common]

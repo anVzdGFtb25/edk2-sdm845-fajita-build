@@ -23,7 +23,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 CFG = HERE / "uefiplat-fajita.cfg"
 OUT = HERE.parent / "Include" / "FajitaPlatformConfig.h"
-CFG_OUT = HERE.parent / "QualcommPort" / "Compat" / "Include" / "FajitaCfg.h"
+CFG_OUT = HERE.parent / "QualcommPort" / "Compat" / "CompatPkg" / "Include" / "FajitaCfg.h"
 
 # [ConfigParameters] key -> macro name
 CONFIG_MACROS = [
