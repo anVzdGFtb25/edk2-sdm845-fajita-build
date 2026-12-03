@@ -103,6 +103,14 @@
   #
   gQcomTokenSpaceGuid.PcdChargerTaskSupported|FALSE
 
+  #
+  # QcomLib declares these two (QcomLib.inf [Pcd]) for LoadDebugFv(), which the
+  # charger never calls.  They must be pinned to a fixed build mode, otherwise
+  # EDK2 generates dynamic-mode accessors that the platform never defines.
+  #
+  gEmbeddedTokenSpaceGuid.PcdEmbeddedFdBaseAddress|0x0
+  gEmbeddedTokenSpaceGuid.PcdEmbeddedFdSize|0x0
+
 [Components.common]
   #
   # Charger extended driver (produces gChargerExProtocolGuid).
