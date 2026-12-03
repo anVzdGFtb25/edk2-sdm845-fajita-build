@@ -367,8 +367,20 @@ sdm845Pkg/Drivers/FajitaPonReportDxe/FajitaPonReportDxe.inf
   #
   sdm845Pkg/Drivers/FajitaDisplayDxe/FajitaDisplayDxe.inf {
     <LibraryClasses>
+      MDPLib|sdm845Pkg/QualcommPort/QcomPkg/Library/MDPLib/MDPLib.inf
       HALDSILib|sdm845Pkg/QualcommPort/QcomPkg/Library/HALDSILib/HALDSILib.inf
+      HALMDSSLib|sdm845Pkg/QualcommPort/QcomPkg/Library/HALMDSSLib/HALMDSS4xx.inf
+      ExternalDisplayLib|sdm845Pkg/QualcommPort/QcomPkg/Library/ExternalDisplayLib/ExternalDisplayLib.inf
+      MDPPlatformLib|sdm845Pkg/QualcommPort/QcomPkg/SDM845Pkg/Library/MDPPlatformLib/MDPPlatformLib.inf
+      UefiCfgLib|sdm845Pkg/QualcommPort/Compat/CompatPkg/QcomUefiCfgLib/QcomUefiCfgLib.inf
+      I2CApiLib|sdm845Pkg/QualcommPort/QcomPkg/Library/I2CApiLib/I2CApiLib.inf
+      NpaApiLib|sdm845Pkg/QualcommPort/Compat/CompatPkg/QcomDisplayStubLib/QcomDisplayStubLib.inf
+      QcomLib|sdm845Pkg/QualcommPort/Compat/CompatPkg/QcomDisplayStubLib/QcomDisplayStubLib.inf
+      QcomBaseLib|sdm845Pkg/QualcommPort/ProbeStub/QcomPortProbeStub.inf
+      RamPartitionTableLib|sdm845Pkg/QualcommPort/ProbeStub/QcomPortProbeStub.inf
       UncachedMemoryAllocationLib|sdm845Pkg/QualcommPort/Compat/CompatPkg/UncachedMemoryAllocationLib/UncachedMemoryAllocationLib.inf
+      BaseSynchronizationLib|MdePkg/Library/BaseSynchronizationLib/BaseSynchronizationLib.inf
+      FdtLib|EmbeddedPkg/Library/FdtLib/FdtLib.inf
   }
 
   #
