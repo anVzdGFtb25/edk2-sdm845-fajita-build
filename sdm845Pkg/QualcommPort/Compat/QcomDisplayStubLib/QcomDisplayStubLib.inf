@@ -1,0 +1,33 @@
+## @file
+#  QcomDisplayStubLib - compile-only stubs for QcomLib and NpaApiLib.
+#
+#  QcomLib:   only five FAT helpers are referenced (MDPLib/DisplayUtils.c,
+#             debug-log / splash paths); not reached during display bring-up.
+#  NpaApiLib: npa_* clock/bus votes are accepted and dropped.
+#
+#  Both return "not implemented" / do nothing.  NOT production code: this
+#  instance exists so the vendored display stack can be linked and the
+#  remaining symbol list can be seen.  See QcomDisplayStubLib.c.
+#
+#  Copyright (c) 2026, OpenCode. All rights reserved.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = QcomDisplayStubLib
+  FILE_GUID                      = 8b1e4c72-3f5a-4a0d-8e6b-1c9d7a2f5b83
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = QcomLib NpaApiLib
+
+[Sources]
+  QcomDisplayStubLib.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  QcomPkg/QcomPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  DebugLib

@@ -19,6 +19,18 @@
 
 ASM_FUNC(ArmPlatformPeiBootAction)
 startlabel:
+  // Qualcomm display port: allow EL0/EL1 access to the FP/SIMD registers.
+  // QcomPkg/Library/HALDSILib/HALdsi_Phy_2_0_0.c computes the DSI PHY timings
+  // in float/double; without this, the first FADD/FMUL after DXE starts traps.
+  // The firmware is single threaded and no interrupt handler uses FP, so the
+  // missing FP context save in edk2's AArch64 vectors is not reachable here.
+  // (build.sh drops -mgeneral-regs-only from the toolchain flags so the code
+  // can be compiled at all.)
+  mrs	x9, cpacr_el1
+  orr	x9, x9, #(3 << 20)
+  msr	cpacr_el1, x9
+  isb
+
   // check if we're located at expected location
   adr	x4, .
   ldr	x5, =ArmPlatformPeiBootAction

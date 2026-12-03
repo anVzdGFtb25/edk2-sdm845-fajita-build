@@ -226,8 +226,29 @@ echo "EDK2_PLATFORMS Path: ${_EDK2_PLATFORMS}"
 export CROSS_COMPILE="${CROSS_COMPILE:-aarch64-linux-gnu-}"
 export GCC5_AARCH64_PREFIX="${CROSS_COMPILE}"
 export CLANG38_AARCH64_PREFIX="${CROSS_COMPILE}"
-export PACKAGES_PATH="$_EDK2:$_EDK2_PLATFORMS:$_SIMPLE_INIT:$PWD:$PWD/sdm845Pkg/QualcommPort"
+export PACKAGES_PATH="$_EDK2:$_EDK2_PLATFORMS:$_SIMPLE_INIT:$PWD:$PWD/sdm845Pkg/QualcommPort:$PWD/sdm845Pkg/QualcommPort/Compat"
 export WORKSPACE="${PWD}/workspace"
+
+# ---------------------------------------------------------------------------
+# Qualcomm display port: allow floating point in C.
+#
+# edk2's GCC_AARCH64_CC_XIPFLAGS carries -mgeneral-regs-only, which makes GCC
+# reject any use of the FP/SIMD registers.  Qualcomm's DSI PHY timing code
+# (QcomPkg/Library/HALDSILib/HALdsi_Phy_2_0_0.c) computes in float/double, so
+# that switch has to go for the tree to build.  Nothing else in this firmware
+# emits FP; PrePi enables CPACR_EL1.FPEN before any DXE code runs
+# (sdm845Pkg/Library/sdm845Lib/sdm845Helper.S).
+#
+# -mstrict-align is kept.  This patches the *build environment* only; no
+# source file in the tree is touched.
+# ---------------------------------------------------------------------------
+if [ -f "${_EDK2}/BaseTools/Conf/tools_def.template" ]; then
+	rm -f "${_EDK2}/Conf/tools_def.txt"
+	sed -i 's/ -mgeneral-regs-only//' "${_EDK2}/BaseTools/Conf/tools_def.template"
+	if grep -q -- "-mgeneral-regs-only" "${_EDK2}/BaseTools/Conf/tools_def.template"; then
+		echo "warning: -mgeneral-regs-only still present in tools_def.template" >&2
+	fi
+fi
 GITCOMMIT="$(git describe --tags --always)"||GITCOMMIT="unknown"
 export GITCOMMIT
 echo > ramdisk

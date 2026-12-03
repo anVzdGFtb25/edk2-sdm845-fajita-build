@@ -21,7 +21,7 @@
 
 [Packages]
   MdePkg/MdePkg.dec
-  sdm845Pkg/sdm845Pkg.dec
+  CompatPkg/CompatPkg.dec
 
 [LibraryClasses]
   BaseLib

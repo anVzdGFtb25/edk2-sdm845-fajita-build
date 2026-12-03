@@ -1,0 +1,24 @@
+## @file
+#  CompatPkg - EDK2 glue for the Qualcomm display-stack port.
+#
+#  This package contains *no* Qualcomm code.  It exists so the vendored
+#  sdm845Pkg/QualcommPort/QcomPkg package can stay byte-identical:
+#
+#    Include/Library/UncachedMemoryAllocationLib.h  edk2 removed this header
+#    Include/FajitaCfg.h                            config memory map, generated
+#    Shim/QcomLegacyStrLib.h                        removed BaseLib helpers
+#    QcomUefiCfgLib/                                UefiCfgLib over FajitaCfg.h
+#    QcomDisplayStubLib/                            QcomLib/NpaApiLib stubs
+#
+#  Copyright (c) 2026, OpenCode. All rights reserved.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  DEC_SPECIFICATION              = 0x00010005
+  PACKAGE_NAME                   = CompatPkg
+  PACKAGE_GUID                   = 76e0b1d5-4c2a-4f43-9c3c-2b2f2d1a7e10
+  PACKAGE_VERSION                = 0.1
+
+[Includes.common]
+  Include

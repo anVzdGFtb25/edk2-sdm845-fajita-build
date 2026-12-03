@@ -528,6 +528,14 @@ APRIORI DXE {
 
   INF sdm845Pkg/Drivers/sdm845Dxe/sdm845Dxe.inf
   INF sdm845Pkg/Drivers/SimpleFbDxe/SimpleFbDxe.inf
+  #
+  # Qualcomm display stack (verbatim QcomPkg sources).
+  # SimpleFbDxe keeps producing GOP for now; DisplayDxe installs
+  # gQcomDisplayPwrCtrlProtocolGuid / gQcomDisplayUtilsProtocolGuid and
+  # drives MDSS/DSI itself.  Remove this line to fall back to the plain
+  # framebuffer driver.
+  #
+  INF sdm845Pkg/QualcommPort/QcomPkg/Drivers/DisplayDxe/DisplayDxe.inf
 INF sdm845Pkg/Drivers/FajitaPonReportDxe/FajitaPonReportDxe.inf
   
   #

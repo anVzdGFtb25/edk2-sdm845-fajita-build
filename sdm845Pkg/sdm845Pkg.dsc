@@ -361,19 +361,21 @@ sdm845Pkg/Drivers/FajitaPonReportDxe/FajitaPonReportDxe.inf
   # Qualcomm display stack -- COMPILE PROBE ONLY.
   #
   # These modules are verbatim copies of boot_images/QcomPkg (see
-  # sdm845Pkg/QualcommPort/QcomPkg/).  They are listed here so the compiler
-  # and linker report every missing header/symbol, but they are NOT added to
-  # any FDF and they are NOT wired into [LibraryClasses].  The
-  # <LibraryClasses> blocks below only supply build-time instances: the
-  # vendor libraries themselves, EDK2 equivalents where one exists, and
-  # QcomPortProbeStub (empty) for classes that have no instance at all.
+  # sdm845Pkg/QualcommPort/QcomPkg/).  DisplayDxe IS now in fajita.fdf; the
+  # libraries are build dependencies only.  None of them is wired into the
+  # platform-wide [LibraryClasses]: every mapping is module-scoped here.
+  # <LibraryClasses> supplies the vendor libraries themselves, EDK2
+  # equivalents where one exists, Compat/* adapters for the few libraries
+  # this firmware cannot host verbatim (see work/STATE/DISPLAY_PORT.md) and
+  # QcomPortProbeStub (empty) for the rest.
   #
   sdm845Pkg/QualcommPort/QcomPkg/Library/HALMDSSLib/HALMDSS4xx.inf
   sdm845Pkg/QualcommPort/QcomPkg/Library/HALDSILib/HALDSILib.inf
   sdm845Pkg/QualcommPort/QcomPkg/Library/ExternalDisplayLib/ExternalDisplayLib.inf
+  sdm845Pkg/QualcommPort/QcomPkg/Library/I2CApiLib/I2CApiLib.inf
   sdm845Pkg/QualcommPort/QcomPkg/SDM845Pkg/Library/MDPPlatformLib/MDPPlatformLib.inf {
     <LibraryClasses>
-      NpaApiLib|sdm845Pkg/QualcommPort/ProbeStub/QcomPortProbeStub.inf
+      NpaApiLib|sdm845Pkg/QualcommPort/Compat/QcomDisplayStubLib/QcomDisplayStubLib.inf
   }
   sdm845Pkg/QualcommPort/QcomPkg/Library/MDPLib/MDPLib.inf {
     <LibraryClasses>
@@ -381,10 +383,11 @@ sdm845Pkg/Drivers/FajitaPonReportDxe/FajitaPonReportDxe.inf
       HALDSILib|sdm845Pkg/QualcommPort/QcomPkg/Library/HALDSILib/HALDSILib.inf
       ExternalDisplayLib|sdm845Pkg/QualcommPort/QcomPkg/Library/ExternalDisplayLib/ExternalDisplayLib.inf
       MDPPlatformLib|sdm845Pkg/QualcommPort/QcomPkg/SDM845Pkg/Library/MDPPlatformLib/MDPPlatformLib.inf
-      UefiCfgLib|sdm845Pkg/Library/FajitaUefiCfgLib/FajitaUefiCfgLib.inf
+      UefiCfgLib|sdm845Pkg/QualcommPort/Compat/QcomUefiCfgLib/QcomUefiCfgLib.inf
       UncachedMemoryAllocationLib|sdm845Pkg/QualcommPort/Compat/UncachedMemoryAllocationLib/UncachedMemoryAllocationLib.inf
       BaseSynchronizationLib|MdePkg/Library/BaseSynchronizationLib/BaseSynchronizationLib.inf
-      I2CApiLib|sdm845Pkg/QualcommPort/ProbeStub/QcomPortProbeStub.inf
+      I2CApiLib|sdm845Pkg/QualcommPort/QcomPkg/Library/I2CApiLib/I2CApiLib.inf
+      NpaApiLib|sdm845Pkg/QualcommPort/Compat/QcomDisplayStubLib/QcomDisplayStubLib.inf
       RamPartitionTableLib|sdm845Pkg/QualcommPort/ProbeStub/QcomPortProbeStub.inf
       FdtLib|EmbeddedPkg/Library/FdtLib/FdtLib.inf
   }
@@ -395,15 +398,15 @@ sdm845Pkg/Drivers/FajitaPonReportDxe/FajitaPonReportDxe.inf
       HALDSILib|sdm845Pkg/QualcommPort/QcomPkg/Library/HALDSILib/HALDSILib.inf
       ExternalDisplayLib|sdm845Pkg/QualcommPort/QcomPkg/Library/ExternalDisplayLib/ExternalDisplayLib.inf
       MDPPlatformLib|sdm845Pkg/QualcommPort/QcomPkg/SDM845Pkg/Library/MDPPlatformLib/MDPPlatformLib.inf
-      UefiCfgLib|sdm845Pkg/Library/FajitaUefiCfgLib/FajitaUefiCfgLib.inf
+      UefiCfgLib|sdm845Pkg/QualcommPort/Compat/QcomUefiCfgLib/QcomUefiCfgLib.inf
       UncachedMemoryAllocationLib|sdm845Pkg/QualcommPort/Compat/UncachedMemoryAllocationLib/UncachedMemoryAllocationLib.inf
       BaseSynchronizationLib|MdePkg/Library/BaseSynchronizationLib/BaseSynchronizationLib.inf
       FdtLib|EmbeddedPkg/Library/FdtLib/FdtLib.inf
-      QcomBaseLib|sdm845Pkg/QualcommPort/ProbeStub/QcomPortProbeStub.inf
-      QcomLib|sdm845Pkg/QualcommPort/ProbeStub/QcomPortProbeStub.inf
-      NpaApiLib|sdm845Pkg/QualcommPort/ProbeStub/QcomPortProbeStub.inf
-      I2CApiLib|sdm845Pkg/QualcommPort/ProbeStub/QcomPortProbeStub.inf
+      I2CApiLib|sdm845Pkg/QualcommPort/QcomPkg/Library/I2CApiLib/I2CApiLib.inf
+      NpaApiLib|sdm845Pkg/QualcommPort/Compat/QcomDisplayStubLib/QcomDisplayStubLib.inf
       RamPartitionTableLib|sdm845Pkg/QualcommPort/ProbeStub/QcomPortProbeStub.inf
+      QcomBaseLib|sdm845Pkg/QualcommPort/ProbeStub/QcomPortProbeStub.inf
+      QcomLib|sdm845Pkg/QualcommPort/Compat/QcomDisplayStubLib/QcomDisplayStubLib.inf
   }
 
 [BuildOptions.common]
