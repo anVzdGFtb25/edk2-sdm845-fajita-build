@@ -375,36 +375,8 @@ sdm845Pkg/Drivers/FajitaPonReportDxe/FajitaPonReportDxe.inf
     <LibraryClasses>
       NpaApiLib|sdm845Pkg/QualcommPort/ProbeStub/QcomPortProbeStub.inf
   }
-  sdm845Pkg/QualcommPort/QcomPkg/Library/MDPLib/MDPLib.inf {
-    <LibraryClasses>
-      HALMDSSLib|sdm845Pkg/QualcommPort/QcomPkg/Library/HALMDSSLib/HALMDSS4xx.inf
-      HALDSILib|sdm845Pkg/QualcommPort/QcomPkg/Library/HALDSILib/HALDSILib.inf
-      ExternalDisplayLib|sdm845Pkg/QualcommPort/QcomPkg/Library/ExternalDisplayLib/ExternalDisplayLib.inf
-      MDPPlatformLib|sdm845Pkg/QualcommPort/QcomPkg/SDM845Pkg/Library/MDPPlatformLib/MDPPlatformLib.inf
-      UefiCfgLib|sdm845Pkg/Library/FajitaUefiCfgLib/FajitaUefiCfgLib.inf
-      UncachedMemoryAllocationLib|sdm845Pkg/QualcommPort/Compat/UncachedMemoryAllocationLib/UncachedMemoryAllocationLib.inf
-      BaseSynchronizationLib|MdePkg/Library/BaseSynchronizationLib/BaseSynchronizationLib.inf
-      I2CApiLib|sdm845Pkg/QualcommPort/ProbeStub/QcomPortProbeStub.inf
-      RamPartitionTableLib|sdm845Pkg/QualcommPort/ProbeStub/QcomPortProbeStub.inf
-      FdtLib|EmbeddedPkg/Library/FdtLib/FdtLib.inf
-  }
-  sdm845Pkg/QualcommPort/QcomPkg/Drivers/DisplayDxe/DisplayDxe.inf {
-    <LibraryClasses>
-      MDPLib|sdm845Pkg/QualcommPort/QcomPkg/Library/MDPLib/MDPLib.inf
-      HALMDSSLib|sdm845Pkg/QualcommPort/QcomPkg/Library/HALMDSSLib/HALMDSS4xx.inf
-      HALDSILib|sdm845Pkg/QualcommPort/QcomPkg/Library/HALDSILib/HALDSILib.inf
-      ExternalDisplayLib|sdm845Pkg/QualcommPort/QcomPkg/Library/ExternalDisplayLib/ExternalDisplayLib.inf
-      MDPPlatformLib|sdm845Pkg/QualcommPort/QcomPkg/SDM845Pkg/Library/MDPPlatformLib/MDPPlatformLib.inf
-      UefiCfgLib|sdm845Pkg/Library/FajitaUefiCfgLib/FajitaUefiCfgLib.inf
-      UncachedMemoryAllocationLib|sdm845Pkg/QualcommPort/Compat/UncachedMemoryAllocationLib/UncachedMemoryAllocationLib.inf
-      BaseSynchronizationLib|MdePkg/Library/BaseSynchronizationLib/BaseSynchronizationLib.inf
-      FdtLib|EmbeddedPkg/Library/FdtLib/FdtLib.inf
-      QcomBaseLib|sdm845Pkg/QualcommPort/ProbeStub/QcomPortProbeStub.inf
-      QcomLib|sdm845Pkg/QualcommPort/ProbeStub/QcomPortProbeStub.inf
-      NpaApiLib|sdm845Pkg/QualcommPort/ProbeStub/QcomPortProbeStub.inf
-      I2CApiLib|sdm845Pkg/QualcommPort/ProbeStub/QcomPortProbeStub.inf
-      RamPartitionTableLib|sdm845Pkg/QualcommPort/ProbeStub/QcomPortProbeStub.inf
-  }
+# [probe-libs temp] MDPLib + DisplayDxe removed for a lib-only coverage run
+
 
 [BuildOptions.common]
   GCC:*_*_AARCH64_CC_FLAGS = -Wno-unused-variable
