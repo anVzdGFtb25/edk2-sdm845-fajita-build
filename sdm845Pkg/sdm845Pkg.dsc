@@ -357,5 +357,41 @@ sdm845Pkg/Drivers/FajitaPonReportDxe/FajitaPonReportDxe.inf
   sdm845Pkg/Drivers/SynapticsTouchDxe/SynapticsTouchDevice.inf
   sdm845Pkg/Drivers/SynapticsTouchDxe/SynapticsTouchDxe.inf
 
+  #
+  # Qualcomm display stack -- COMPILE PROBE ONLY.
+  #
+  # These modules are verbatim copies of boot_images/QcomPkg (see
+  # sdm845Pkg/QualcommPort/QcomPkg/).  They are listed here so the compiler
+  # and linker report every missing header/symbol, but they are NOT added to
+  # any FDF and they are NOT wired into [LibraryClasses].  The
+  # <LibraryClasses> blocks below only supply build-time instances: the
+  # vendor libraries themselves, EDK2 equivalents where one exists, and
+  # QcomPortProbeStub (empty) for classes that have no instance at all.
+  #
+  sdm845Pkg/QualcommPort/QcomPkg/Library/HALMDSSLib/HALMDSS4xx.inf
+  sdm845Pkg/QualcommPort/QcomPkg/Library/HALDSILib/HALDSILib.inf
+  sdm845Pkg/QualcommPort/QcomPkg/Library/ExternalDisplayLib/ExternalDisplayLib.inf
+  sdm845Pkg/QualcommPort/QcomPkg/SDM845Pkg/Library/MDPPlatformLib/MDPPlatformLib.inf {
+    <LibraryClasses>
+      NpaApiLib|sdm845Pkg/QualcommPort/ProbeStub/QcomPortProbeStub.inf
+  }
+  sdm845Pkg/QualcommPort/QcomPkg/Library/MDPLib/MDPLib.inf {
+    <LibraryClasses>
+      HALMDSSLib|sdm845Pkg/QualcommPort/QcomPkg/Library/HALMDSSLib/HALMDSS4xx.inf
+      HALDSILib|sdm845Pkg/QualcommPort/QcomPkg/Library/HALDSILib/HALDSILib.inf
+      ExternalDisplayLib|sdm845Pkg/QualcommPort/QcomPkg/Library/ExternalDisplayLib/ExternalDisplayLib.inf
+      MDPPlatformLib|sdm845Pkg/QualcommPort/QcomPkg/SDM845Pkg/Library/MDPPlatformLib/MDPPlatformLib.inf
+      UefiCfgLib|sdm845Pkg/Library/FajitaUefiCfgLib/FajitaUefiCfgLib.inf
+      I2CApiLib|sdm845Pkg/QualcommPort/ProbeStub/QcomPortProbeStub.inf
+      RamPartitionTableLib|sdm845Pkg/QualcommPort/ProbeStub/QcomPortProbeStub.inf
+      FdtLib|EmbeddedPkg/Library/FdtLib/FdtLib.inf
+  }
+  sdm845Pkg/QualcommPort/QcomPkg/Drivers/DisplayDxe/DisplayDxe.inf {
+    <LibraryClasses>
+      MDPLib|sdm845Pkg/QualcommPort/QcomPkg/Library/MDPLib/MDPLib.inf
+      QcomBaseLib|sdm845Pkg/QualcommPort/ProbeStub/QcomPortProbeStub.inf
+      QcomLib|sdm845Pkg/QualcommPort/ProbeStub/QcomPortProbeStub.inf
+  }
+
 [BuildOptions.common]
   GCC:*_*_AARCH64_CC_FLAGS = -Wno-unused-variable

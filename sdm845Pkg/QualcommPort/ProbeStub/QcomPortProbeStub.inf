@@ -1,0 +1,26 @@
+## @file
+#  QcomPortProbeStub - empty library instance used ONLY by the Qualcomm
+#  display-stack compile probe.
+#
+#  None of these library classes has an EDK2-side instance yet, so the
+#  probe registers this empty library to let the compiler and the linker
+#  run.  Every class listed here is a real porting gap: see
+#  work/STATE/DISPLAY_PORT.md.
+#
+#  This file is EDK2 glue written for the probe; it contains no Qualcomm
+#  code and no driver logic.
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = QcomPortProbeStub
+  FILE_GUID                      = 5f0c8d2e-4b71-4a9e-9b3b-1d6a2c7e40f1
+  MODULE_TYPE                    = BASE
+  VERSION_STRING                 = 1.0
+  LIBRARY_CLASS                  = QcomLib QcomBaseLib NpaApiLib I2CApiLib RamPartitionTableLib
+
+[Sources]
+  QcomPortProbeStub.c
+
+[Packages]
+  MdePkg/MdePkg.dec
