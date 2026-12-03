@@ -73,6 +73,7 @@ FajitaRuntimeMarkLibConstructor (
   // Never fail the driver over this; the reset path reports the failure again
   // if it cannot resolve the address.
   //
-  FajitaMarkPSHoldRuntime ();
+  // qcom-nomark: bisect patched21 crash -- do NOT touch the GCD at all.
+  // Return success so the reset path keeps its own fallback behaviour.
   return EFI_SUCCESS;
 }
