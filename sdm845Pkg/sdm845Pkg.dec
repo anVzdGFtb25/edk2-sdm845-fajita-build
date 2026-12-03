@@ -54,6 +54,8 @@
   Library/FajitaTimetickRuntimeLib/Shim
   Library/FajitaTimetickRuntimeLib/QcomPkg/Include/Library
   Library/FajitaTimetickRuntimeLib/QcomPkg/Library/TimetickLibB
+  # EDK2 compat shims for the Qualcomm port (not Qualcomm code)
+  QualcommPort/Compat/Include
 
 [Guids.common]
   gsdm845PkgTokenSpaceGuid        = { 0x99a14446, 0xaad7, 0xe460, {0xb4, 0xe5, 0x1f, 0x79, 0xaa, 0xa4, 0x93, 0xfd } }

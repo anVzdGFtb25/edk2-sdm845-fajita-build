@@ -34,6 +34,7 @@
   EmbeddedPkg/EmbeddedPkg.dec
   ArmPkg/ArmPkg.dec
   QcomPkg/QcomPkg.dec
+  sdm845Pkg/sdm845Pkg.dec
 
 [LibraryClasses]
   HALMDSSLib
