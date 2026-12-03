@@ -50,6 +50,10 @@
   Library/FajitaPmicPonLib/QcomPkg/Library/PmicLib/pmic_devices/common/src
   Library/FajitaPmicPonLib/QcomPkg/Library/PmicLib/target/sdm845_pm8998_pmi8998/system/src
   Library/FajitaPmicPonLib/QcomPkg/SDM845Pkg/Settings/PMIC
+  # Vendored Qualcomm TimetickRunTimeLib (verbatim from boot_images/QcomPkg)
+  Library/FajitaTimetickRuntimeLib/Shim
+  Library/FajitaTimetickRuntimeLib/QcomPkg/Include/Library
+  Library/FajitaTimetickRuntimeLib/QcomPkg/Library/TimetickLibB
 
 [Guids.common]
   gsdm845PkgTokenSpaceGuid        = { 0x99a14446, 0xaad7, 0xe460, {0xb4, 0xe5, 0x1f, 0x79, 0xaa, 0xa4, 0x93, 0xfd } }
@@ -86,6 +90,11 @@
   gsdm845PkgTokenSpaceGuid.PcdMipiFrameBufferVisibleHeight|2160|UINT32|0x0000a405
   # RTC information
   gsdm845PkgTokenSpaceGuid.PcdBootShimInfo1|0xb0000000|UINT64|0x00000a601
+  # QTimer bases, from xbl2nd QcomPkg/SDM845Pkg/Common/Common.dsc.inc
+  gsdm845PkgTokenSpaceGuid.PcdQTimerAC_BasePhys|0x17C90000|UINT32|0x0000a700
+  gsdm845PkgTokenSpaceGuid.PcdQTimerV1BasePhys|0x17CA0000|UINT32|0x0000a701
+  gsdm845PkgTokenSpaceGuid.PcdQTimerV2BasePhys|0x17CB0000|UINT32|0x0000a702
+  gsdm845PkgTokenSpaceGuid.PcdQTimerFrame|0|UINT32|0x0000a703
   # Device Info
   gsdm845PkgTokenSpaceGuid.PcdDeviceVendor|"Qualcomm"|VOID*|0x0000a301
   gsdm845PkgTokenSpaceGuid.PcdDeviceProduct|"Snapdragon 845 Device"|VOID*|0x0000a302
