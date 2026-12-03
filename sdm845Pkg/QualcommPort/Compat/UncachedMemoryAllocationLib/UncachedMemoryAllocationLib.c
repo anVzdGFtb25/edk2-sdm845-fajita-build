@@ -308,8 +308,8 @@ UncachedAllocateAlignedZeroPool (
 VOID *
 EFIAPI
 UncachedAllocateCopyPool (
-  IN UINTN  AllocationSize,
-  IN VOID   *Buffer
+  IN UINTN        AllocationSize,
+  IN CONST VOID   *Buffer
   )
 {
   return AllocPool (AllocationSize, 0, FALSE, TRUE, Buffer);
@@ -318,8 +318,8 @@ UncachedAllocateCopyPool (
 VOID *
 EFIAPI
 UncachedAllocateAlignedCopyPool (
-  IN UINTN  AllocationSize,
-  IN VOID   *Buffer,
+  IN UINTN        AllocationSize,
+  IN CONST VOID   *Buffer,
   IN UINTN  Alignment
   )
 {
