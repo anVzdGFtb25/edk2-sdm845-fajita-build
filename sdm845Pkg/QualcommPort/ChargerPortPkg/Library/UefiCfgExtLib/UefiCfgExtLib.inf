@@ -21,6 +21,7 @@
 
 [Packages]
   MdePkg/MdePkg.dec
+  ArmPkg/ArmPkg.dec
   QcomPkg/QcomPkg.dec
 
 [LibraryClasses]
