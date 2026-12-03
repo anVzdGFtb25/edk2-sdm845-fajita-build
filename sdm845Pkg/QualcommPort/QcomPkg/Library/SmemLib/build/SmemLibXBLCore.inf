@@ -59,6 +59,7 @@
 
 [Packages]
   QcomPkg/QcomPkg.dec
+  QcomPkg/SDM845Pkg/SDM845Pkg.dec      # for "smem_type.h"
   MdePkg/MdePkg.dec
   EmbeddedPkg/EmbeddedPkg.dec
   ArmPkg/ArmPkg.dec
