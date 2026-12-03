@@ -30,6 +30,7 @@
   BaseLib
   BaseMemoryLib
   DebugLib
+  FajitaPmicPonLib
   FajitaSpmiLib
   FajitaSpmiRuntimeLib
   IoLib

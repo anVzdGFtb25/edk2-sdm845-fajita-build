@@ -36,6 +36,20 @@
   Library/FajitaSpmiRuntimeLib/config
   Library/FajitaSpmiRuntimeLib/config/hoya
   Library/FajitaSpmiRuntimeLib/config/hoya/845
+  # Vendored Qualcomm PmicLib PON sources (verbatim from boot_images/QcomPkg)
+  Library/FajitaPmicPonLib
+  Library/FajitaPmicPonLib/Shim
+  Library/FajitaPmicPonLib/QcomPkg/Include
+  Library/FajitaPmicPonLib/QcomPkg/Include/Library
+  Library/FajitaPmicPonLib/QcomPkg/Include/api/pmic/pm
+  Library/FajitaPmicPonLib/QcomPkg/Include/api/dal
+  Library/FajitaPmicPonLib/QcomPkg/Library/PmicLib/drivers/pon/src
+  Library/FajitaPmicPonLib/QcomPkg/Library/PmicLib/app/pon/src
+  Library/FajitaPmicPonLib/QcomPkg/Library/PmicLib/comm/src
+  Library/FajitaPmicPonLib/QcomPkg/Library/PmicLib/framework/inc
+  Library/FajitaPmicPonLib/QcomPkg/Library/PmicLib/pmic_devices/common/src
+  Library/FajitaPmicPonLib/QcomPkg/Library/PmicLib/target/sdm845_pm8998_pmi8998/system/src
+  Library/FajitaPmicPonLib/QcomPkg/SDM845Pkg/Settings/PMIC
 
 [Guids.common]
   gsdm845PkgTokenSpaceGuid        = { 0x99a14446, 0xaad7, 0xe460, {0xb4, 0xe5, 0x1f, 0x79, 0xaa, 0xa4, 0x93, 0xfd } }
