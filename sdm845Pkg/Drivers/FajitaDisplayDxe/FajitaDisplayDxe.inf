@@ -42,6 +42,7 @@
   UefiDriverEntryPoint
   UefiLib
   UncachedMemoryAllocationLib
+  MDPLib
   HALDSILib
 
 [Protocols]
