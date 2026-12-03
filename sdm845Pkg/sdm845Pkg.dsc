@@ -245,6 +245,7 @@
 
   sdm845Pkg/Drivers/sdm845Dxe/sdm845Dxe.inf
   sdm845Pkg/Drivers/SimpleFbDxe/SimpleFbDxe.inf
+sdm845Pkg/Drivers/FajitaSpmiDxe/FajitaSpmiDxe.inf
 sdm845Pkg/Drivers/FajitaPonReportDxe/FajitaPonReportDxe.inf
 
   #

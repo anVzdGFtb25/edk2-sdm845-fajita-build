@@ -1,0 +1,40 @@
+## @file
+#  FajitaSpmiDxe - install gQcomSpmiProtocolGuid on top of the vendored
+#  Qualcomm SPMILib (FajitaSpmiLib).
+#
+#  Replaces the prebuilt sdm845Pkg/Binary/845/SPMI/SPMI.efi
+#  (source QcomPkg/Drivers/SPMIDxe), so PmicDxe keeps the same protocol GUID
+#  and the same interface layout with no prebuilt blob in the FV.
+#
+#  Copyright (c) 2026, OpenCode. All rights reserved.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x00010007
+  BASE_NAME                      = FajitaSpmiDxe
+  FILE_GUID                      = 0c4e1a6d-7b52-4f18-9e3a-5d8c2b71f0a4
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = FajitaSpmiDxeInitialize
+
+[Sources]
+  FajitaSpmiDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  sdm845Pkg/sdm845Pkg.dec
+
+[LibraryClasses]
+  BaseLib
+  DebugLib
+  FajitaSpmiLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+
+[Protocols]
+  gQcomSpmiProtocolGuid
+
+[Depex]
+  TRUE
