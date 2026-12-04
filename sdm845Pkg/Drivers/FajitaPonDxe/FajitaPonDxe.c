@@ -95,9 +95,44 @@ SpmiRead8 (
 }
 
 /**
-  Mark the PS_HOLD register page as EFI_MEMORY_RUNTIME so that the runtime
-  ResetSystemLib may write it after ExitBootServices (Qualcomm does the same
+  Mark one runtime-critical MMIO page as EFI_MEMORY_RUNTIME so that the runtime
+  ResetSystemLib may touch it after ExitBootServices (Qualcomm does the same
   for the "+PSHOLD" HWIO region in ResetSystemLib/Win/ResetSystemLib.c).
+**/
+STATIC
+VOID
+MarkPageRuntime (
+  IN UINT32  Base,
+  IN CONST CHAR8  *Name
+  )
+{
+  EFI_STATUS                       Status;
+  EFI_GCD_MEMORY_SPACE_DESCRIPTOR  Descriptor;
+
+  Status = gDS->GetMemorySpaceDescriptor (Base, &Descriptor);
+  if (EFI_ERROR (Status)) {
+    AsciiPrint ("FajitaPon: GetMemorySpaceDescriptor(0x%08x) = %r\n", Base, Status);
+    return;
+  }
+
+  Status = gDS->SetMemorySpaceAttributes (
+                 Base,
+                 EFI_PAGE_SIZE,
+                 Descriptor.Attributes | EFI_MEMORY_RUNTIME
+                 );
+  if (EFI_ERROR (Status)) {
+    AsciiPrint ("FajitaPon: SetMemorySpaceAttributes(0x%08x) = %r\n", Base, Status);
+    return;
+  }
+
+  AsciiPrint ("FajitaPon: %a 0x%08x marked EFI_MEMORY_RUNTIME\n", Name, Base);
+}
+
+/**
+  Mark every MMIO page the runtime ResetSystemLib writes:
+   - PS_HOLD      0x0C264000  (last step of the reset)
+   - shared IMEM  0x146BF000  (download-cookie clear)
+   - TCSR boot    0x01FD3000  (dload mode bit)
 **/
 STATIC
 VOID
@@ -105,26 +140,9 @@ MarkPSHoldRuntime (
   VOID
   )
 {
-  EFI_STATUS                       Status;
-  EFI_GCD_MEMORY_SPACE_DESCRIPTOR  Descriptor;
-
-  Status = gDS->GetMemorySpaceDescriptor (PS_HOLD_BASE, &Descriptor);
-  if (EFI_ERROR (Status)) {
-    AsciiPrint ("FajitaPon: GetMemorySpaceDescriptor(0x%08x) = %r\n", PS_HOLD_BASE, Status);
-    return;
-  }
-
-  Status = gDS->SetMemorySpaceAttributes (
-                 PS_HOLD_BASE,
-                 EFI_PAGE_SIZE,
-                 Descriptor.Attributes | EFI_MEMORY_RUNTIME
-                 );
-  if (EFI_ERROR (Status)) {
-    AsciiPrint ("FajitaPon: SetMemorySpaceAttributes(0x%08x) = %r\n", PS_HOLD_BASE, Status);
-    return;
-  }
-
-  AsciiPrint ("FajitaPon: PS_HOLD 0x%08x marked EFI_MEMORY_RUNTIME\n", PS_HOLD_BASE);
+  MarkPageRuntime (PS_HOLD_BASE, "PS_HOLD");
+  MarkPageRuntime (0x146BF000U, "IMEM");
+  MarkPageRuntime (0x01FD3000U, "TCSR");
 }
 
 /**
