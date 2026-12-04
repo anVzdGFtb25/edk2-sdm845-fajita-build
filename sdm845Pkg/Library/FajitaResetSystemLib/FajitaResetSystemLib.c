@@ -69,20 +69,6 @@
 #define PS_HOLD_BASE     0x0C264000U
 
 //
-// Framebuffer runtime marker: the colour left on screen after a reset proves
-// which ResetSystemLib entry point the firmware actually took.
-// PcdMipiFrameBufferAddress = 0x9D400000, 1080x2340, 32 bpp (fajita.dsc).
-//
-#define FB_BASE          0x9D400000U
-#define FB_WIDTH         1080U
-#define FB_MARK_ROWS     400U
-#define FB_COLOR_RED     0x00FF0000U
-#define FB_COLOR_GREEN   0x0000FF00U
-#define FB_COLOR_BLUE    0x000000FFU
-#define FB_COLOR_YELLOW  0x00FFFF00U
-#define FB_MARK_SPINS    200000000ULL
-
-//
 // PM8998 PON (SPMI USID 0, qcom,power-on@800)
 //
 #define SPMI_SLAVE_PM8998        0x00U
@@ -114,35 +100,6 @@ FajitaBusyWait (
   Count = 0;
   while (Count < Spins) {
     Count++;
-  }
-}
-
-/**
-  Paint the top rows of the framebuffer with a solid colour, then wait about
-  two seconds so the colour is visible before the reset actually happens.
-
-  This runs in the runtime phase, where ExitBootServices() may already have
-  been called, so it must not touch gBS/gRT: the delay is a plain spin loop.
-**/
-STATIC
-VOID
-FajitaMarkScreen (
-  IN UINT32  Color
-  )
-{
-  volatile UINT32  *FrameBuffer;
-  volatile UINT64  Count;
-  UINTN            Index;
-  UINTN            Pixels;
-
-  FrameBuffer = (volatile UINT32 *)(UINTN)FB_BASE;
-  Pixels      = (UINTN)FB_WIDTH * FB_MARK_ROWS;
-
-  for (Index = 0; Index < Pixels; Index++) {
-    FrameBuffer[Index] = Color;
-  }
-
-  for (Count = 0; Count < FB_MARK_SPINS; Count++) {
   }
 }
 
@@ -322,7 +279,6 @@ ResetShutdown (
   VOID
   )
 {
-  FajitaMarkScreen (FB_COLOR_RED);
   FajitaPonReset (PM_PON_RESET_CFG_NORMAL_SHUTDOWN);
   CpuDeadLoop ();
 }
@@ -333,7 +289,6 @@ ResetCold (
   VOID
   )
 {
-  FajitaMarkScreen (FB_COLOR_GREEN);
   FajitaPonReset (PM_PON_RESET_CFG_HARD_RESET);
   CpuDeadLoop ();
 }
@@ -344,8 +299,6 @@ ResetWarm (
   VOID
   )
 {
-  FajitaMarkScreen (FB_COLOR_BLUE);
-
   //
   // Qualcomm ResetSystemLib/Win: EfiResetWarm and EfiResetCold both use
   // HARD_RESET (0x07).  The Android variant's WARM_RESET (0x01) is exactly the
@@ -363,7 +316,6 @@ ResetPlatformSpecific (
   IN VOID   *ResetData OPTIONAL
   )
 {
-  FajitaMarkScreen (FB_COLOR_YELLOW);
   FajitaPonReset (PM_PON_RESET_CFG_HARD_RESET);
   CpuDeadLoop ();
 }
