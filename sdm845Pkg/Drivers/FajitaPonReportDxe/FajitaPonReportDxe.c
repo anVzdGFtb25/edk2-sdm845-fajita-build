@@ -201,7 +201,7 @@ WriteReportFile (
   Unconditional BDS reset-chain self test.
 
   No file, volume or label is needed any more: every boot prints the banner,
-  waits five seconds and then asks the runtime services for EfiResetShutdown.
+  waits five seconds and then asks the runtime services for EfiResetCold.
   Falling through means ResetSystem() never made it to the PON/PS_HOLD path.
 **/
 STATIC
@@ -211,12 +211,12 @@ SelfTestResetChain (
   )
 {
   AsciiPrint ("SELFTEST: unconditional build (no resettest.txt needed)\n");
-  AsciiPrint ("SELFTEST: calling gRT->ResetSystem(EfiResetShutdown) in 5s\n");
-  AsciiPrint ("SELFTEST: power off = reset chain GOOD; reboot/9008 = chain BROKEN\n");
+  AsciiPrint ("SELFTEST: calling gRT->ResetSystem(EfiResetCold) in 5s\n");
+  AsciiPrint ("SELFTEST: reboot back to UEFI = cold reset GOOD; 9008 = cold reset BROKEN\n");
 
   gBS->Stall (5000000);
 
-  gRT->ResetSystem (EfiResetShutdown, EFI_SUCCESS, 0, NULL);
+  gRT->ResetSystem (EfiResetCold, EFI_SUCCESS, 0, NULL);
 
   /* Only reached when the runtime reset chain is broken. */
   AsciiPrint ("SELFTEST: ResetSystem returned (chain broken)\n");
