@@ -75,6 +75,7 @@
 #define QPNP_PON_PS_HOLD_RST_CTL  0x85AU
 #define QPNP_PON_PS_HOLD_RST_CTL2 0x85BU
 #define QPNP_PON_RESET_EN         0x80U
+#define QPNP_PON_POWER_OFF_MASK   0x0FU
 
 //
 // pm_pon.c :: pon_reset_cfg_val[]
@@ -142,9 +143,34 @@ FajitaPonWrite8 (
   return (Result == SPMI_SUCCESS) ? EFI_SUCCESS : EFI_DEVICE_ERROR;
 }
 
+STATIC
+EFI_STATUS
+FajitaPonRead8 (
+  IN  UINT32  Offset,
+  OUT UINT8   *Value
+  )
+{
+  Spmi_Result  Result;
+  UINT32       BytesRead;
+
+  *Value    = 0;
+  BytesRead = 0;
+  Result    = SpmiBus_ReadLong (
+                (uint32)spmiEncodeVSid (0, SPMI_SLAVE_PM8998),
+                SPMI_ACCESS_PRIORITY_LOW,
+                Offset,
+                Value,
+                1,
+                &BytesRead
+                );
+  return (Result == SPMI_SUCCESS) ? EFI_SUCCESS : EFI_DEVICE_ERROR;
+}
+
 /**
   pm_pon_ps_hold_cfg(): disable reset, wait 10 sleep clock cycles, write the
-  reset type, re-enable reset.  Exactly Qualcomm's byte sequence.
+  reset type, re-enable reset.  Exactly Qualcomm's byte sequence, and then --
+  like the C630 runtime driver's PmicReset() -- read the two registers back and
+  fail if the PMIC did not accept the programming.
 **/
 STATIC
 EFI_STATUS
@@ -153,6 +179,8 @@ FajitaPonSetResetType (
   )
 {
   EFI_STATUS  Status;
+  UINT8       Ctl;
+  UINT8       Ctl2;
 
   Status = FajitaPonWrite8 (QPNP_PON_PS_HOLD_RST_CTL2, 0x00);
   if (EFI_ERROR (Status)) {
@@ -166,7 +194,33 @@ FajitaPonSetResetType (
     return Status;
   }
 
-  return FajitaPonWrite8 (QPNP_PON_PS_HOLD_RST_CTL2, QPNP_PON_RESET_EN);
+  Status = FajitaPonWrite8 (QPNP_PON_PS_HOLD_RST_CTL2, QPNP_PON_RESET_EN);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  //
+  // Read back: PS_HOLD_RST_CTL low nibble must hold the reset type and
+  // PS_HOLD_RST_CTL2 bit7 (RESET_EN) must be set.  Anything else means the
+  // PMIC is still in its POR configuration (0x01 / 0x00).
+  //
+  Status = FajitaPonRead8 (QPNP_PON_PS_HOLD_RST_CTL, &Ctl);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  Status = FajitaPonRead8 (QPNP_PON_PS_HOLD_RST_CTL2, &Ctl2);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  if (((Ctl & QPNP_PON_POWER_OFF_MASK) != (ResetType & QPNP_PON_POWER_OFF_MASK)) ||
+      ((Ctl2 & QPNP_PON_RESET_EN) == 0))
+  {
+    return EFI_DEVICE_ERROR;
+  }
+
+  return EFI_SUCCESS;
 }
 
 /**
@@ -232,32 +286,43 @@ FajitaPonReset (
   EFI_STATUS   Status;
   Spmi_Result  SpmiStatus;
 
-  SpmiStatus = SpmiBus_Init ();
-  if (SpmiStatus == SPMI_SUCCESS) {
-    Status = FajitaPonSetResetType (ResetType);
-  } else {
-    Status = EFI_DEVICE_ERROR;
-  }
-
-  if (EFI_ERROR (Status)) {
-    DEBUG ((DEBUG_ERROR, "FajitaReset: PON write failed (%r)\n", Status));
-  }
-
+  //
+  // C630 ResetRuntimeDxe order: clear the download cookie and disable SDI
+  // FIRST, then program the PMIC, then drop PS_HOLD.
+  //
+  // If the SPMI bus or the PON programming fails we must NOT touch PS_HOLD:
+  // a PS_HOLD deassert while the PON is still in its POR configuration
+  // (0x85A = 0x01 / 0x85B = 0x00) makes the PMIC perform its default hard
+  // reset with a stale state, and the XBL that comes up afterwards takes the
+  // forced-download path -- that is the 9008 we keep landing in.  The C630
+  // runtime driver stops dead in that case, and so do we.
+  //
   FajitaClearDloadModeAndSdi ();
 
-  //
-  // halt_spmi_pmic_arbiter(): no SPMI transaction may be in flight while
-  // PS_HOLD is dropped.
-  //
-  ScmSipCall (
-    SCM_SIP_FNID (SCM_SVC_PWR, SCM_IO_DISABLE_PMIC_ARBITER),
-    0,
-    0,
-    SCM_ARGS_1
-    );
+  SpmiStatus = SpmiBus_Init ();
+  if (SpmiStatus != SPMI_SUCCESS) {
+    DEBUG ((
+      DEBUG_ERROR,
+      "FajitaReset: SpmiBus_Init failed (%d), stopping before PS_HOLD\n",
+      SpmiStatus
+      ));
+    CpuDeadLoop ();
+  }
+
+  Status = FajitaPonSetResetType (ResetType);
+  if (EFI_ERROR (Status)) {
+    DEBUG ((
+      DEBUG_ERROR,
+      "FajitaReset: PON programming failed (%r), stopping before PS_HOLD\n",
+      Status
+      ));
+    CpuDeadLoop ();
+  }
 
   //
-  // deassert_ps_hold()
+  // No halt_spmi_pmic_arbiter() here.  That step comes from the Android
+  // kernel's msm-poweroff.c; Qualcomm's UEFI ResetSystemLib/Win and the C630
+  // runtime driver both go straight from PmicReset() to PS_HOLD.
   //
   ScmSipCall (
     SCM_SIP_FNID (SCM_SVC_PWR, SCM_IO_DEASSERT_PS_HOLD),
@@ -270,7 +335,8 @@ FajitaPonReset (
 
   FajitaBusyWait (PSHOLD_WAIT_SPINS);
 
-  DEBUG ((DEBUG_ERROR, "FajitaReset: reset has failed\n"));
+  DEBUG ((DEBUG_ERROR, "FajitaReset: PS_HOLD dropped but the SoC is still alive\n"));
+  CpuDeadLoop ();
 }
 
 VOID
