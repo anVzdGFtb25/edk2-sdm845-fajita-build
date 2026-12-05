@@ -155,6 +155,16 @@ FajitaDropPSHold (
   VOID
   )
 {
+  //
+  // DIAGNOSTIC BUILD (qcom-diag-noop): stop here on purpose so we can tell
+  // whether Windows ever reaches this library at all.
+  //
+  // After a shutdown / restart attempt:
+  //   - phone stays black and USB enumerates NOTHING  -> we were called
+  //   - phone re-enumerates as QDLoader 9008 (COMxx)  -> we were never called
+  //
+  CpuDeadLoop ();
+
   FajitaClearDloadModeAndSdi ();
 
   ScmSipCall (
