@@ -108,39 +108,21 @@ FajitaClearDloadModeAndSdi (
   VOID
   )
 {
-  UINT64  Status;
+  //
+  // DIAGNOSTIC BUILD (qcom-diag-mmi): MMIO only, no SCM at all.
+  //
+  // We remove every SMC call here so the next shutdown attempt answers one
+  // question: is it the SCM calls at runtime that take the SoC down, or is a
+  // plain PS_HOLD deassert simply not enough on this board?
+  //
+  //   power off              -> SCM was the culprit
+  //   reboot / EDL           -> PS_HOLD alone is not enough
+  //
+  (VOID)ScmSipCall;
 
   MmioWrite32 (IMEM_BASE, 0);
   MmioWrite32 (IMEM_BASE + 4, 0);
-
-  Status = ScmSipCall (
-             SCM_SIP_FNID (SCM_SVC_IO, SCM_IO_WRITE),
-             IMEM_BASE,
-             0,
-             SCM_ARGS_2
-             );
-  if (Status != 0) {
-    DEBUG ((DEBUG_ERROR, "FajitaReset: SCM IO write failed (0x%lx)\n", Status));
-  }
-
   MmioWrite32 (TCSR_BOOT_MISC, 0);
-
-  Status = ScmSipCall (
-             SCM_SIP_FNID (SCM_SVC_BOOT, SCM_DLOAD_CMD),
-             0,
-             0,
-             SCM_ARGS_2
-             );
-  if (Status != 0) {
-    DEBUG ((DEBUG_ERROR, "FajitaReset: SCM dload cmd failed (0x%lx)\n", Status));
-  }
-
-  ScmSipCall (
-    SCM_SIP_FNID (SCM_SVC_BOOT, SCM_WDOG_DEBUG_BOOT_PART),
-    1,
-    0,
-    SCM_ARGS_2
-    );
 }
 
 /**
@@ -157,13 +139,10 @@ FajitaDropPSHold (
 {
   FajitaClearDloadModeAndSdi ();
 
-  ScmSipCall (
-    SCM_SIP_FNID (SCM_SVC_PWR, SCM_IO_DEASSERT_PS_HOLD),
-    0,
-    0,
-    SCM_ARGS_1
-    );
-
+  //
+  // qcom-diag-mmi: the SCM deassert call is deliberately removed as well, so
+  // the entire runtime path is MMIO only (IMEM, TCSR, PS_HOLD).
+  //
   MmioWrite32 (PS_HOLD_BASE, 0);
 
   FajitaBusyWait (PSHOLD_WAIT_SPINS);
