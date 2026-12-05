@@ -69,6 +69,30 @@
 #define PS_HOLD_BASE     0x0C264000U
 
 //
+// Reset breadcrumb.  Five words at the end of the shared IMEM page (offset
+// 0x7F0, i.e. NOT the IMEM cookie / reboot-reason words at 0x000 and 0x65C)
+// record how far the runtime reset path got before the machine went down.
+// The next boot's FajitaPonReportDxe reads them back:
+//   offset 0x00  magic 0x0F6A1E90
+//   offset 0x04  version (1)
+//   offset 0x08  stage
+//   offset 0x0C  extra (ResetType / status)
+//   offset 0x10  ~magic
+// The page is marked EFI_MEMORY_RUNTIME by FajitaPonDxe, so these writes are
+// legal after ExitBootServices.  They are plain MMIO stores: a failed write is
+// irrelevant and must never change the reset behaviour.
+//
+#define FAJITA_BREADCRUMB_BASE   (IMEM_BASE + 0x7F0)
+#define FAJITA_BREADCRUMB_MAGIC  0x0F6A1E90U
+
+//
+// Entry code, kept in a separate word because stage 1 (written by
+// FajitaPonReset immediately afterwards) would overwrite the stage field.
+// 0x11 Shutdown, 0x12 Cold, 0x13 Warm, 0x14 PlatformSpecific.
+//
+#define FAJITA_BREADCRUMB_ENTRY   (FAJITA_BREADCRUMB_BASE + 0x14)
+
+//
 // PM8998 PON (SPMI USID 0, qcom,power-on@800)
 //
 #define SPMI_SLAVE_PM8998        0x00U
@@ -102,6 +126,37 @@ FajitaBusyWait (
   while (Count < Spins) {
     Count++;
   }
+}
+
+/**
+  Record one stage of the reset path in the IMEM breadcrumb.  Intentionally
+  best-effort: no status is checked and no control flow depends on it.
+**/
+STATIC
+VOID
+FajitaBreadcrumb (
+  IN UINT32  Stage,
+  IN UINT32  Extra
+  )
+{
+  MmioWrite32 (FAJITA_BREADCRUMB_BASE + 0x00, FAJITA_BREADCRUMB_MAGIC);
+  MmioWrite32 (FAJITA_BREADCRUMB_BASE + 0x04, 1);          // version
+  MmioWrite32 (FAJITA_BREADCRUMB_BASE + 0x08, Stage);
+  MmioWrite32 (FAJITA_BREADCRUMB_BASE + 0x0C, Extra);
+  MmioWrite32 (FAJITA_BREADCRUMB_BASE + 0x10, ~FAJITA_BREADCRUMB_MAGIC);
+}
+
+/**
+  Record which ResetSystemLib entry point was used.  Separate word so that the
+  stage written by FajitaPonReset() does not hide it.
+**/
+STATIC
+VOID
+FajitaBreadcrumbEntry (
+  IN UINT32  Entry
+  )
+{
+  MmioWrite32 (FAJITA_BREADCRUMB_ENTRY, Entry);
 }
 
 STATIC
@@ -286,6 +341,8 @@ FajitaPonReset (
   EFI_STATUS   Status;
   Spmi_Result  SpmiStatus;
 
+  FajitaBreadcrumb (1, ResetType); // entered FajitaPonReset()
+
   //
   // C630 ResetRuntimeDxe order: clear the download cookie and disable SDI
   // FIRST, then program the PMIC, then drop PS_HOLD.
@@ -298,9 +355,11 @@ FajitaPonReset (
   // runtime driver stops dead in that case, and so do we.
   //
   FajitaClearDloadModeAndSdi ();
+  FajitaBreadcrumb (2, 0); // dload cookie cleared, SDI disabled
 
   SpmiStatus = SpmiBus_Init ();
   if (SpmiStatus != SPMI_SUCCESS) {
+    FajitaBreadcrumb (0xF3, (UINT32)SpmiStatus); // runtime SPMI init failed
     DEBUG ((
       DEBUG_ERROR,
       "FajitaReset: SpmiBus_Init failed (%d), stopping before PS_HOLD\n",
@@ -309,8 +368,11 @@ FajitaPonReset (
     CpuDeadLoop ();
   }
 
+  FajitaBreadcrumb (3, (UINT32)SpmiStatus); // SPMI bus up
+
   Status = FajitaPonSetResetType (ResetType);
   if (EFI_ERROR (Status)) {
+    FajitaBreadcrumb (0xF4, (UINT32)Status); // PON write/verify failed
     DEBUG ((
       DEBUG_ERROR,
       "FajitaReset: PON programming failed (%r), stopping before PS_HOLD\n",
@@ -318,6 +380,8 @@ FajitaPonReset (
       ));
     CpuDeadLoop ();
   }
+
+  FajitaBreadcrumb (4, 0); // PON reset type programmed and verified
 
   //
   // No halt_spmi_pmic_arbiter() here.  That step comes from the Android
@@ -333,6 +397,8 @@ FajitaPonReset (
 
   MmioWrite32 (PS_HOLD_BASE, 0);
 
+  FajitaBreadcrumb (5, 0); // PS_HOLD dropped; PMIC should cut power now
+
   FajitaBusyWait (PSHOLD_WAIT_SPINS);
 
   DEBUG ((DEBUG_ERROR, "FajitaReset: PS_HOLD dropped but the SoC is still alive\n"));
@@ -345,6 +411,8 @@ ResetShutdown (
   VOID
   )
 {
+  FajitaBreadcrumb (0x11, 0); // entry: EfiResetShutdown
+  FajitaBreadcrumbEntry (0x11);
   FajitaPonReset (PM_PON_RESET_CFG_NORMAL_SHUTDOWN);
   CpuDeadLoop ();
 }
@@ -355,6 +423,8 @@ ResetCold (
   VOID
   )
 {
+  FajitaBreadcrumb (0x12, 0); // entry: EfiResetCold
+  FajitaBreadcrumbEntry (0x12);
   FajitaPonReset (PM_PON_RESET_CFG_HARD_RESET);
   CpuDeadLoop ();
 }
@@ -371,6 +441,8 @@ ResetWarm (
   // "warm reset + stale cookie" recipe that makes XBL enter EDL, so this must
   // follow the Windows/QcomPkg file.
   //
+  FajitaBreadcrumb (0x13, 0); // entry: EfiResetWarm
+  FajitaBreadcrumbEntry (0x13);
   FajitaPonReset (PM_PON_RESET_CFG_HARD_RESET);
   CpuDeadLoop ();
 }
@@ -382,6 +454,8 @@ ResetPlatformSpecific (
   IN VOID   *ResetData OPTIONAL
   )
 {
+  FajitaBreadcrumb (0x14, (UINT32)DataSize); // entry: EfiResetPlatformSpecific
+  FajitaBreadcrumbEntry (0x14);
   FajitaPonReset (PM_PON_RESET_CFG_HARD_RESET);
   CpuDeadLoop ();
 }

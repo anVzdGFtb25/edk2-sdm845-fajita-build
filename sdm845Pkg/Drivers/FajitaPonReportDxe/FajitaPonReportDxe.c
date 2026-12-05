@@ -41,6 +41,107 @@
 /* Shared IMEM area XBL uses to record why the last reset happened. */
 #define IMEM_SHARED_BASE            0xC1F8DB40U
 
+/*
+  Reset breadcrumb left in shared IMEM by FajitaResetSystemLib (IMEM + 0x7F0).
+  It survives the reset, so on the next boot it tells us whether Windows ever
+  reached our ResetSystemLib and how far that path got.
+*/
+#define FAJITA_BREADCRUMB_BASE      0x146BF7F0U
+#define FAJITA_BREADCRUMB_ENTRY     0x146BF804U
+#define FAJITA_BREADCRUMB_MAGIC     0x0F6A1E90U
+
+STATIC
+CONST CHAR8 *
+BreadcrumbEntryName (
+  IN UINT32  Entry
+  )
+{
+  switch (Entry) {
+    case 0x11:
+      return "EfiResetShutdown";
+    case 0x12:
+      return "EfiResetCold";
+    case 0x13:
+      return "EfiResetWarm";
+    case 0x14:
+      return "EfiResetPlatformSpecific";
+    default:
+      return "unknown/none";
+  }
+}
+
+STATIC
+CONST CHAR8 *
+BreadcrumbStageName (
+  IN UINT32  Stage
+  )
+{
+  switch (Stage) {
+    case 0x01:
+      return "1 = entered FajitaPonReset";
+    case 0x02:
+      return "2 = dload cookie cleared + SDI disabled";
+    case 0x03:
+      return "3 = SpmiBus_Init OK";
+    case 0x04:
+      return "4 = PON reset type written and verified";
+    case 0x05:
+      return "5 = PS_HOLD dropped";
+    case 0x11:
+      return "0x11 = EfiResetShutdown entry";
+    case 0x12:
+      return "0x12 = EfiResetCold entry";
+    case 0x13:
+      return "0x13 = EfiResetWarm entry";
+    case 0x14:
+      return "0x14 = EfiResetPlatformSpecific entry";
+    case 0xF3:
+      return "0xF3 = runtime SpmiBus_Init FAILED (stopped before PS_HOLD)";
+    case 0xF4:
+      return "0xF4 = runtime PON program/verify FAILED (stopped before PS_HOLD)";
+    default:
+      return "unknown stage";
+  }
+}
+
+STATIC
+CONST CHAR8 *
+BreadcrumbVerdict (
+  IN UINT32  Magic,
+  IN UINT32  Stage,
+  IN UINT32  Inv
+  )
+{
+  if (Magic != FAJITA_BREADCRUMB_MAGIC) {
+    return "magic mismatch -> Windows never called our ResetSystemLib";
+  }
+
+  if (Inv != (UINT32)~FAJITA_BREADCRUMB_MAGIC) {
+    return "magic OK but inverse word corrupt -> partial or stale breadcrumb";
+  }
+
+  switch (Stage) {
+    case 0x05:
+      return "PS_HOLD was dropped but the PMIC did not cut power (SoC stayed alive)";
+    case 0xF3:
+      return "runtime SPMI init failed -> dead loop before PS_HOLD";
+    case 0xF4:
+      return "runtime PON write/verify failed -> dead loop before PS_HOLD";
+    case 0x01:
+    case 0x02:
+    case 0x03:
+    case 0x04:
+      return "reset path started but died before the next stage (reached the stage above)";
+    case 0x11:
+    case 0x12:
+    case 0x13:
+    case 0x14:
+      return "only the entry marker was written; FajitaPonReset stage 1 was not reached";
+    default:
+      return "unrecognised stage";
+  }
+}
+
 STATIC
 EFI_STATUS
 SpmiRead8 (
@@ -214,9 +315,21 @@ FajitaPonReportDxeInitialize (
   UINT32              Imem1;
   UINT32              Imem2;
   UINT32              Imem3;
+  UINT32              BcMagic;
+  UINT32              BcVersion;
+  UINT32              BcStage;
+  UINT32              BcExtra;
+  UINT32              BcInv;
+  UINT32              BcEntry;
+  CONST CHAR8         *BcName;
+  CONST CHAR8         *BcVerdict;
+  CONST CHAR8         *BcEntryName;
   Spmi_Result         Result;
-  CHAR8               Text[512];
+  CHAR8               Text[1024];
+  CHAR8               BcText[1024];
+  CHAR8               FileText[2304];
   UINTN               Length;
+  UINTN               BcLength;
 
   Result = SpmiBus_Init ();
   if (Result != SPMI_SUCCESS) {
@@ -235,6 +348,16 @@ FajitaPonReportDxeInitialize (
   Imem1 = MmioRead32 (IMEM_SHARED_BASE + 0x04);
   Imem2 = MmioRead32 (IMEM_SHARED_BASE + 0x08);
   Imem3 = MmioRead32 (IMEM_SHARED_BASE + 0x0C);
+
+  BcMagic   = MmioRead32 (FAJITA_BREADCRUMB_BASE + 0x00);
+  BcVersion = MmioRead32 (FAJITA_BREADCRUMB_BASE + 0x04);
+  BcStage   = MmioRead32 (FAJITA_BREADCRUMB_BASE + 0x08);
+  BcExtra   = MmioRead32 (FAJITA_BREADCRUMB_BASE + 0x0C);
+  BcInv     = MmioRead32 (FAJITA_BREADCRUMB_BASE + 0x10);
+  BcEntry   = MmioRead32 (FAJITA_BREADCRUMB_ENTRY);
+  BcName    = BreadcrumbStageName (BcStage);
+  BcVerdict = BreadcrumbVerdict (BcMagic, BcStage, BcInv);
+  BcEntryName = BreadcrumbEntryName (BcEntry);
 
   AsciiPrint ("FajitaPonReport: before: subtype=0x%02x rev2=0x%02x 0x85A=0x%02x 0x85B=0x%02x\n",
               Subtype, Revision2, Ctl, Ctl2);
@@ -288,9 +411,62 @@ FajitaPonReportDxeInitialize (
                 Ctl, Ctl2);
   }
 
+  //
+  // Reset breadcrumb: did the previous boot reach our runtime ResetSystemLib?
+  //
+  BcLength = AsciiSPrint (
+               BcText,
+               sizeof (BcText),
+               "FajitaReset: breadcrumb magic=0x%08x ver=%d stage=0x%02x last=0x%08x inv=0x%08x entry=0x%02x\r\n"
+               "FajitaReset: stage decode = %a\r\n"
+               "FajitaReset: entry decode = %a\r\n"
+               "FajitaReset: verdict = %a\r\n"
+               "FajitaReset: legend = 1=enter 2=dload cleared 3=SPMI ok 4=PON ok 5=PS_HOLD low"
+               " 0x11=Shutdown 0x12=Cold 0x13=Warm 0x14=PlatformSpecific"
+               " 0xF3=SPMI init failed 0xF4=PON write failed\r\n"
+               "FajitaReset: rules = magic!=0x0F6A1E90 -> Windows never called our ResetSystemLib;"
+               " stage=0xF3 -> runtime SPMI init failed; stage=0xF4 -> PON write/verify failed;"
+               " stage=5 and the machine still rebooted -> PS_HOLD was dropped but the PMIC did not"
+               " cut power.\r\n",
+               BcMagic,
+               (INT32)BcVersion,
+               BcStage,
+               BcExtra,
+               BcInv,
+               BcEntry,
+               BcName,
+               BcEntryName,
+               BcVerdict
+               );
+  if (BcLength >= sizeof (BcText)) {
+    BcLength = sizeof (BcText) - 1;
+    BcText[BcLength] = '\0';
+  }
+
+  AsciiPrint ("%a", BcText);
+  AsciiPrint ("FajitaPonReport: breadcrumb magic=0x%08x ver=%d stage=0x%02x last=0x%08x inv=0x%08x entry=0x%02x\n",
+              BcMagic, (INT32)BcVersion, BcStage, BcExtra, BcInv, BcEntry);
+  AsciiPrint ("FajitaPonReport: breadcrumb stage decode = %a\n", BcName);
+  AsciiPrint ("FajitaPonReport: breadcrumb entry decode = %a\n", BcEntryName);
+  AsciiPrint ("FajitaPonReport: breadcrumb verdict = %a\n", BcVerdict);
+
   Status = FindEspRoot (&Root);
   if (!EFI_ERROR (Status) && (Root != NULL)) {
-    WriteReportFile (Root, Text, Length);
+    //
+    // Keep the existing PON report and append the breadcrumb block to it.
+    //
+    if (Length >= sizeof (Text)) {
+      Length = sizeof (Text) - 1;
+    }
+
+    if (BcLength >= sizeof (BcText)) {
+      BcLength = sizeof (BcText) - 1;
+    }
+
+    CopyMem (FileText, Text, Length);
+    CopyMem (FileText + Length, BcText, BcLength);
+    Length += BcLength;
+    WriteReportFile (Root, FileText, Length);
     Root->Close (Root);
   } else {
     AsciiPrint ("FajitaPonReport: no ESP found, report is screen-only\n");

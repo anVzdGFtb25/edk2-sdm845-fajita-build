@@ -131,12 +131,12 @@ MarkPageRuntime (
 /**
   Mark every MMIO page the runtime ResetSystemLib writes:
    - PS_HOLD      0x0C264000  (last step of the reset)
-   - shared IMEM  0x146BF000  (download-cookie clear)
+   - shared IMEM  0x146BF000  (download-cookie clear, reset breadcrumb)
    - TCSR boot    0x01FD3000  (dload mode bit)
 **/
 STATIC
 VOID
-MarkPSHoldRuntime (
+MarkRuntimePages (
   VOID
   )
 {
@@ -279,7 +279,7 @@ FajitaPonDxeInitialize (
   //
   AsciiPrint ("\n\n\n\n\n\n\n\n\n\n");
 
-  MarkPSHoldRuntime ();
+  MarkRuntimePages ();
 
   Result = SpmiBus_Init ();
   if (Result != SPMI_SUCCESS) {
